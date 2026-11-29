@@ -1,5 +1,8 @@
+use domain::models::{ModerationAction, ModerationActionKind, UserRole};
 use domain::ports::noop::{NoopApBackfill, NoopApDocument, NoopInstanceBlocklist};
 use domain::ports::{ApBackfillPort, ApDocumentPort, InstanceBlocklistPort};
+use domain::testing::test_user_with_role;
+use domain::value_objects::{RemoteDomain, UserId};
 
 #[tokio::test]
 async fn noop_document_returns_empty_strings() {
@@ -22,11 +25,19 @@ async fn noop_document_returns_empty_strings() {
 #[tokio::test]
 async fn noop_blocklist_returns_empty_and_ok() {
     let p = NoopInstanceBlocklist;
+    let admin = test_user_with_role(UserId::generate(), UserRole::Admin);
+    let domain = RemoteDomain::new("evil.example".into()).unwrap();
+    let action = ModerationAction::taken_by(
+        &admin,
+        ModerationActionKind::DomainBlocked {
+            domain: domain.clone(),
+        },
+        None,
+    )
+    .unwrap();
     assert!(p.get_blocked_domains().await.unwrap().is_empty());
-    p.add_blocked_domain("evil.example", Some("spam"))
-        .await
-        .unwrap();
-    p.remove_blocked_domain("evil.example").await.unwrap();
+    p.add_blocked_domain(&domain, None, &action).await.unwrap();
+    p.remove_blocked_domain(&domain, &action).await.unwrap();
 }
 
 #[tokio::test]

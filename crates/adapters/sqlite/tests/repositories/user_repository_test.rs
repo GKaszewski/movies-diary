@@ -127,7 +127,7 @@ async fn marking_a_user_deleted_hides_them_from_every_lookup() {
         .unwrap();
     assert_eq!(repo.count_active_admins().await.unwrap(), 2);
 
-    repo.mark_deleted(admin.id(), &[deleted_event(&admin)])
+    repo.mark_deleted(admin.id(), &[deleted_event(&admin)], None)
         .await
         .unwrap();
 
@@ -169,7 +169,7 @@ async fn marking_deleted_retires_the_username_and_drops_sessions_atomically() {
     add_session(&pool, user.id(), "t2").await;
     add_session(&pool, keeper.id(), "t3").await;
 
-    repo.mark_deleted(user.id(), &[deleted_event(&user)])
+    repo.mark_deleted(user.id(), &[deleted_event(&user)], None)
         .await
         .unwrap();
 
@@ -194,7 +194,9 @@ async fn a_failed_enqueue_rolls_back_tombstone_retirement_and_session_drop() {
     add_session(&pool, user.id(), "t1").await;
     fail_event_inserts(&pool).await;
 
-    let result = repo.mark_deleted(user.id(), &[deleted_event(&user)]).await;
+    let result = repo
+        .mark_deleted(user.id(), &[deleted_event(&user)], None)
+        .await;
 
     assert!(result.is_err());
     assert!(repo.find_by_id(user.id()).await.unwrap().is_some());
@@ -209,7 +211,7 @@ async fn retired_names_match_case_insensitively() {
     let (_, repo) = setup().await;
     let user = test_user("MixedCase");
     repo.save(&user).await.unwrap();
-    repo.mark_deleted(user.id(), &[deleted_event(&user)])
+    repo.mark_deleted(user.id(), &[deleted_event(&user)], None)
         .await
         .unwrap();
 
@@ -250,8 +252,8 @@ async fn marking_the_last_admin_deleted_is_refused_atomically() {
     let (ida, idb) = (a.id().clone(), b.id().clone());
     let (ea, eb) = (deleted_event(&a), deleted_event(&b));
     let (x, y) = tokio::join!(
-        tokio::spawn(async move { ra.mark_deleted(&ida, &[ea]).await }),
-        tokio::spawn(async move { rb.mark_deleted(&idb, &[eb]).await }),
+        tokio::spawn(async move { ra.mark_deleted(&ida, &[ea], None).await }),
+        tokio::spawn(async move { rb.mark_deleted(&idb, &[eb], None).await }),
     );
     let results = [x.unwrap(), y.unwrap()];
 

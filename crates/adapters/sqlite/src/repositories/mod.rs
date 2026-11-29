@@ -6,6 +6,7 @@ mod image_ref;
 mod import_profile;
 mod import_session;
 mod insights;
+mod moderation;
 mod movie;
 mod movie_dedup;
 mod persons;
@@ -25,8 +26,8 @@ mod watchlist;
 mod wrapup;
 
 pub use account_purge::{
-    PAYLOAD_KEYED_USER_COLUMNS, PURGED_USER_TABLES, RETAINED_USER_TABLES, SqliteAccountPurger,
-    URL_KEYED_USER_COLUMNS,
+    PAYLOAD_KEYED_USER_COLUMNS, PRESERVED_USER_TABLES, PURGED_USER_TABLES, RETAINED_USER_TABLES,
+    SqliteAccountPurger, URL_KEYED_USER_COLUMNS,
 };
 pub use ap_content::SqliteApContentQuery;
 pub use diary::SqliteDiaryRepository;
@@ -35,6 +36,7 @@ pub use image_ref::{SqliteImageRefAdapter, create_image_ref};
 pub use import_profile::SqliteImportProfileRepository;
 pub use import_session::SqliteImportSessionRepository;
 pub use insights::SqliteInsightsQuery;
+pub use moderation::{SqliteAdminUserQuery, SqliteModerationLogQuery, record_moderation_action};
 pub use movie::SqliteMovieRepository;
 pub use movie_dedup::SqliteMovieDeduplicator;
 pub use persons::{SqlitePersonAdapter, create_person_adapter};

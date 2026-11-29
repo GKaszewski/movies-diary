@@ -74,6 +74,7 @@ impl UserRepository for InMemoryStore {
         &self,
         user_id: &UserId,
         events: &[crate::events::DomainEvent],
+        moderation: Option<&crate::models::ModerationAction>,
     ) -> Result<(), DomainError> {
         let id = user_id.value();
         let users = self.users.read().unwrap();
@@ -104,6 +105,7 @@ impl UserRepository for InMemoryStore {
             .unwrap()
             .retain(|s| s.user_id != *user_id);
         self.record_events(events);
+        self.record_moderation(moderation);
         Ok(())
     }
 

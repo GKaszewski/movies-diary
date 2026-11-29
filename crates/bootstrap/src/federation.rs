@@ -12,8 +12,7 @@ pub struct ServerSocial {
     pub ap_router: axum::Router,
     #[cfg(feature = "federation")]
     pub ap_document: Arc<dyn domain::ports::ApDocumentPort>,
-    #[cfg(feature = "federation")]
-    pub ap_blocklist: Arc<dyn domain::ports::InstanceBlocklistPort>,
+    pub instance_blocklist: Arc<dyn domain::ports::InstanceBlocklistPort>,
     pub social_command: Arc<dyn SocialCommand>,
     pub follow_graph: Arc<dyn FollowGraphQuery>,
     pub block_query: Arc<dyn BlockQuery>,
@@ -37,6 +36,8 @@ pub async fn wire_server_social(
     ));
     Ok(ServerSocial {
         ap_router: axum::Router::new(),
+        // Federation-off has no remote servers to block; the blocklist routes are not mounted.
+        instance_blocklist: Arc::new(domain::ports::noop::NoopInstanceBlocklist),
         social_command: Arc::clone(&local) as Arc<dyn SocialCommand>,
         follow_graph: Arc::clone(&local) as Arc<dyn FollowGraphQuery>,
         block_query: local as Arc<dyn BlockQuery>,
@@ -105,7 +106,7 @@ pub async fn wire_server_social(
     Ok(ServerSocial {
         ap_router: ap.router,
         ap_document: ap.document,
-        ap_blocklist: ap.blocklist,
+        instance_blocklist: sqlite_federation::instance_blocklist(db.db_pool.clone()),
         social_command: composite_social.clone() as Arc<dyn SocialCommand>,
         follow_graph: composite_social.clone() as Arc<dyn FollowGraphQuery>,
         block_query: composite_social as Arc<dyn BlockQuery>,

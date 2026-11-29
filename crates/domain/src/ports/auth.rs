@@ -29,6 +29,7 @@ pub trait UserRepository: Send + Sync {
         &self,
         user_id: &UserId,
         events: &[crate::events::DomainEvent],
+        moderation: Option<&crate::models::ModerationAction>,
     ) -> Result<(), DomainError>;
     async fn find_tombstoned_by_id(&self, id: &UserId) -> Result<Option<User>, DomainError>;
     async fn is_username_retired(&self, username: &Username) -> Result<bool, DomainError>;

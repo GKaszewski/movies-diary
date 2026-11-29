@@ -10,6 +10,7 @@ use crate::config::AppSettings;
 pub struct DeleteReviewDeps {
     pub review: Arc<dyn ReviewRepository>,
     pub diary: Arc<dyn DiaryQuery>,
+    pub user: Arc<dyn UserRepository>,
 }
 
 pub struct EditReviewDeps {

@@ -317,8 +317,9 @@ impl UserRepository for ProfileWriteRefusingUsers {
         &self,
         id: &domain::value_objects::UserId,
         events: &[DomainEvent],
+        moderation: Option<&domain::models::ModerationAction>,
     ) -> Result<(), domain::errors::DomainError> {
-        self.0.mark_deleted(id, events).await
+        self.0.mark_deleted(id, events, moderation).await
     }
     async fn find_tombstoned_by_id(
         &self,

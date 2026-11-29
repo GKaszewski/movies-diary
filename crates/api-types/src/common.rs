@@ -20,6 +20,8 @@ pub type DiaryResponse = PaginatedResponse<crate::diary::DiaryEntryDto>;
 pub type ActivityFeedResponse = PaginatedResponse<crate::diary::FeedEntryDto>;
 pub type WatchlistResponse = PaginatedResponse<crate::watchlist::WatchlistEntryDto>;
 pub type PaginatedMovieHits = PaginatedResponse<crate::search::MovieSearchHitDto>;
+pub type AdminUsersResponse = PaginatedResponse<crate::admin::AdminUserDto>;
+pub type ModerationLogResponse = PaginatedResponse<crate::admin::ModerationActionDto>;
 pub type PaginatedPersonHits = PaginatedResponse<crate::search::PersonSearchHitDto>;
 
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]

@@ -113,6 +113,7 @@ pub struct MovieStatsDto {
 
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct SocialReviewDto {
+    pub review_id: Uuid,
     pub user_display: String,
     pub user_id: Uuid,
     pub rating: u8,

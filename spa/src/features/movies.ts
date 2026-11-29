@@ -25,6 +25,7 @@ export const movieStatsDtoSchema = z.object({
 export type MovieStatsDto = z.infer<typeof movieStatsDtoSchema>
 
 export const socialReviewDtoSchema = z.object({
+  review_id: z.string().uuid(),
   user_display: z.string(),
   user_id: z.string(),
   rating: z.number(),

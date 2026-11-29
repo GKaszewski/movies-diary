@@ -11,9 +11,9 @@ use domain::ports::{
 use domain::testing::{test_goal, test_movie, test_review, test_user, test_watched_at};
 use domain::value_objects::{FollowStatus, InstanceIdentity, UserId};
 use sqlite::{
-    PAYLOAD_KEYED_USER_COLUMNS, PURGED_USER_TABLES, RETAINED_USER_TABLES, SqliteAccountPurger,
-    SqliteProfileFieldsRepository, SqliteSocialRepository, SqliteWatchEventRepository,
-    SqliteWebhookTokenRepository, URL_KEYED_USER_COLUMNS,
+    PAYLOAD_KEYED_USER_COLUMNS, PRESERVED_USER_TABLES, PURGED_USER_TABLES, RETAINED_USER_TABLES,
+    SqliteAccountPurger, SqliteProfileFieldsRepository, SqliteSocialRepository,
+    SqliteWatchEventRepository, SqliteWebhookTokenRepository, URL_KEYED_USER_COLUMNS,
 };
 use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
@@ -437,6 +437,11 @@ async fn the_purge_table_lists_cover_every_user_referencing_column_in_the_schema
             .iter()
             .map(|t| (t.to_string(), "user_id".to_string())),
     );
+    covered.extend(
+        PRESERVED_USER_TABLES
+            .iter()
+            .map(|(t, c)| (t.to_string(), c.to_string())),
+    );
     assert_eq!(
         found, covered,
         "a table references a user but the purge neither empties nor retains it"
@@ -514,7 +519,7 @@ async fn purge_strips_the_user_row_but_keeps_the_username_and_state() {
         )
         .await
         .unwrap();
-    parts.user.mark_deleted(&s.user, &[]).await.unwrap();
+    parts.user.mark_deleted(&s.user, &[], None).await.unwrap();
     let p = purger(&pool);
     assert!(!p.is_purged(&s.user).await.unwrap());
 
@@ -551,7 +556,7 @@ async fn purging_twice_is_a_no_op() {
     let pool = migrated_pool().await;
     let parts = sqlite::wire_pool(pool.clone()).await.unwrap();
     let s = seed(&pool, &parts).await;
-    parts.user.mark_deleted(&s.user, &[]).await.unwrap();
+    parts.user.mark_deleted(&s.user, &[], None).await.unwrap();
     let p = purger(&pool);
     p.purge(&s.user).await.unwrap();
     let before: i64 = count(&pool, "SELECT COUNT(*) FROM reviews").await;
@@ -600,7 +605,7 @@ async fn purge_frees_the_email_but_the_username_stays_retired() {
         parts.user.save(&again).await.is_err(),
         "email is held while tombstoned"
     );
-    parts.user.mark_deleted(&s.user, &[]).await.unwrap();
+    parts.user.mark_deleted(&s.user, &[], None).await.unwrap();
     assert!(parts.user.save(&again).await.is_err());
 
     purger(&pool).purge(&s.user).await.unwrap();
@@ -630,7 +635,7 @@ async fn tombstone_cleanup_removes_rows_older_than_retention_and_keeps_younger_o
     let pool = migrated_pool().await;
     let parts = sqlite::wire_pool(pool.clone()).await.unwrap();
     let s = seed(&pool, &parts).await;
-    parts.user.mark_deleted(&s.user, &[]).await.unwrap();
+    parts.user.mark_deleted(&s.user, &[], None).await.unwrap();
     let p = purger(&pool);
     p.purge(&s.user).await.unwrap();
     let now = Utc::now().naive_utc();

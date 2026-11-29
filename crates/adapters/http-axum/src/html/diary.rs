@@ -75,6 +75,7 @@ pub async fn post_delete_review_html(
     let cmd = DeleteReviewCommand {
         review_id,
         requesting_user_id: user_id.value(),
+        reason: None,
     };
     match delete_review::execute(&state.app_ctx.deps.diary.delete_review, cmd).await {
         Ok(()) => {

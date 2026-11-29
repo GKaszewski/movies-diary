@@ -44,4 +44,7 @@ pub struct Repositories {
     pub remote_goal: Arc<dyn RemoteGoalRepository>,
     pub refresh_session: Arc<dyn RefreshSessionRepository>,
     pub federated_profile: Option<Arc<dyn FederatedProfileQuery>>,
+    pub moderation_log: Arc<dyn domain::ports::ModerationLogQuery>,
+    pub admin_users: Arc<dyn domain::ports::AdminUserQuery>,
+    pub instance_blocklist: Arc<dyn domain::ports::InstanceBlocklistPort>,
 }

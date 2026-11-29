@@ -5,6 +5,7 @@ mod refusing;
 mod store;
 mod store_goal;
 mod store_import;
+mod store_moderation;
 mod store_movie;
 mod store_processed_events;
 mod store_review;

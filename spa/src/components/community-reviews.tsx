@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next"
 import { Globe, Users } from "lucide-react"
 import { StarDisplay } from "@/components/star-display"
+import { AdminReviewMenu } from "@/components/admin-review-menu"
 import { SpoilerVeil } from "@/components/spoiler-veil"
 import { WatchMediumBadge } from "@/components/watch-medium-badge"
 import { EmptyState } from "@/components/empty-state"
@@ -9,11 +10,12 @@ import { timeAgo } from "@/lib/date"
 import type { SocialReviewDto } from "@/features/movies"
 
 type CommunityReviewsProps = {
+  movieTitle: string
   reviews: { items: SocialReviewDto[] }
   onShowDetail?: (review: SocialReviewDto) => void
 }
 
-export function CommunityReviews({ reviews, onShowDetail }: CommunityReviewsProps) {
+export function CommunityReviews({ movieTitle, reviews, onShowDetail }: CommunityReviewsProps) {
   const { t } = useTranslation()
 
   return (
@@ -23,10 +25,10 @@ export function CommunityReviews({ reviews, onShowDetail }: CommunityReviewsProp
         <EmptyState icon={Users} title={t("movie.noReviews")} description={t("movie.beFirst")} />
       ) : (
         <div className="space-y-2">
-          {reviews.items.map((r, i) => {
+          {reviews.items.map((r) => {
             const veiled = !!r.spoilers
             return (
-              <Card key={i} size="sm">
+              <Card key={r.review_id} size="sm">
                 <CardHeader>
                   <div className="flex items-center justify-between">
                     <div>
@@ -39,6 +41,13 @@ export function CommunityReviews({ reviews, onShowDetail }: CommunityReviewsProp
                     <div className="flex items-center gap-1.5">
                       <StarDisplay rating={r.rating} size="xs" />
                       {r.watch_medium && <WatchMediumBadge medium={r.watch_medium} />}
+                      <AdminReviewMenu
+                        reviewId={r.review_id}
+                        authorId={r.user_id}
+                        authorName={r.user_display}
+                        movieTitle={movieTitle}
+                        isFederated={r.is_federated}
+                      />
                     </div>
                   </div>
                 </CardHeader>

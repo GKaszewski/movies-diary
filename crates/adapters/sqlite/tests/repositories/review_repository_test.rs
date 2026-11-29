@@ -160,6 +160,7 @@ async fn deleting_the_last_review_removes_the_movie_and_enqueues_both_events_in_
         review.movie_id(),
         &[deleted(&review)],
         &[movie_deleted(&review)],
+        None,
     )
     .await
     .unwrap();
@@ -183,6 +184,7 @@ async fn deleting_a_review_while_another_remains_keeps_the_movie_and_enqueues_on
         review.movie_id(),
         &[deleted(&review)],
         &[movie_deleted(&review)],
+        None,
     )
     .await
     .unwrap();
@@ -205,6 +207,7 @@ async fn a_failing_enqueue_rolls_back_the_review_and_movie_delete() {
             review.movie_id(),
             &[deleted(&review)],
             &[movie_deleted(&review)],
+            None,
         )
         .await;
 

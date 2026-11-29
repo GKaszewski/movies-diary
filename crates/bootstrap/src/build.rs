@@ -1,8 +1,9 @@
+use application::admin::deps::{DomainBlocklistDeps, GetModerationLogDeps, ListUsersDeps};
 use application::auth::deps::{
     AuthenticateDeps, LoginDeps, LogoutDeps, RefreshDeps, RegisterAndLoginDeps, RegisterDeps,
 };
 use application::deps::{
-    AuthGroup, Deps, DiaryGroup, GoalsGroup, ImagesGroup, ImportGroup, InsightsGroup,
+    AdminGroup, AuthGroup, Deps, DiaryGroup, GoalsGroup, ImagesGroup, ImportGroup, InsightsGroup,
     IntegrationsGroup, MoviesGroup, PersonGroup, SearchGroup, SocialGroup, UsersGroup,
     WatchlistGroup, WorkerDeps, WrapupGroup,
 };
@@ -57,6 +58,20 @@ pub fn build_deps(
     instance: &InstanceIdentity,
 ) -> Deps {
     Deps {
+        admin: AdminGroup {
+            list_users: ListUsersDeps {
+                user: repos.user.clone(),
+                admin_users: repos.admin_users.clone(),
+            },
+            get_moderation_log: GetModerationLogDeps {
+                user: repos.user.clone(),
+                moderation_log: repos.moderation_log.clone(),
+            },
+            domain_blocklist: DomainBlocklistDeps {
+                user: repos.user.clone(),
+                blocklist: repos.instance_blocklist.clone(),
+            },
+        },
         auth: AuthGroup {
             login: LoginDeps {
                 user: repos.user.clone(),
@@ -94,6 +109,7 @@ pub fn build_deps(
             delete_review: DeleteReviewDeps {
                 review: repos.review.clone(),
                 diary: repos.diary.clone(),
+                user: repos.user.clone(),
             },
             edit_review: EditReviewDeps {
                 review: repos.review.clone(),

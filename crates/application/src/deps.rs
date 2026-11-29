@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use domain::ports::{EventPublisher, MediaServerParser, ObjectStorage, PersonEnrichmentClient};
 
+use crate::admin::deps::{DomainBlocklistDeps, GetModerationLogDeps, ListUsersDeps};
 use crate::auth::deps::{
     AuthenticateDeps, LoginDeps, LogoutDeps, RefreshDeps, RegisterAndLoginDeps, RegisterDeps,
 };
@@ -42,6 +43,12 @@ use crate::wrapup::deps::{
     DeleteWrapUpDeps, GenerateWrapUpDeps, GetReadyReportDeps, GetWrapUpDeps,
     HandleWrapUpRequestedDeps, ListWrapUpsDeps,
 };
+
+pub struct AdminGroup {
+    pub list_users: ListUsersDeps,
+    pub get_moderation_log: GetModerationLogDeps,
+    pub domain_blocklist: DomainBlocklistDeps,
+}
 
 pub struct AuthGroup {
     pub login: LoginDeps,
@@ -168,6 +175,7 @@ pub struct WrapupGroup {
 /// in `Deps` below is worker-only anymore, except one field with no consumer anywhere
 /// in the workspace — see its comment.
 pub struct Deps {
+    pub admin: AdminGroup,
     pub auth: AuthGroup,
     pub diary: DiaryGroup,
     pub goals: GoalsGroup,

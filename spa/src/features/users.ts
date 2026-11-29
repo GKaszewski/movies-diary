@@ -1,7 +1,8 @@
 import { z } from "zod"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { diaryEntryDtoSchema, paginatedSchema } from "@/lib/api/common"
-import { delWithBody, get, post, put, putForm } from "@/lib/api/client"
+import { delWithBody, get, put, putForm } from "@/lib/api/client"
+import { adminKeys } from "@/features/admin"
 
 export const userSummaryDtoSchema = z.object({
   id: z.string().uuid(),
@@ -176,10 +177,6 @@ function updateProfileFields(data: UpdateProfileFieldsRequest) {
   return put("/profile/fields", data)
 }
 
-export function reindexSearch() {
-  return post("/admin/reindex-search")
-}
-
 export const userKeys = {
   all: ["users"] as const,
   list: () => [...userKeys.all, "list"] as const,
@@ -230,7 +227,7 @@ export function useUpdateProfileFields() {
   })
 }
 
-export type DeleteAccountRequest = { password: string }
+export type DeleteAccountRequest = { password: string; reason?: string }
 
 export function useDeleteOwnAccount() {
   return useMutation({
@@ -241,14 +238,15 @@ export function useDeleteOwnAccount() {
 export function useAdminDeleteUser() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, password }: DeleteAccountRequest & { id: string }) =>
-      delWithBody(`/users/${id}`, { password }),
+    mutationFn: ({ id, password, reason }: DeleteAccountRequest & { id: string }) =>
+      delWithBody(`/users/${id}`, { password, reason: reason?.trim() || undefined }),
     onSuccess: (_data, { id }) => {
       qc.removeQueries({
         predicate: (q) => q.queryKey[0] === userKeys.all[0] && q.queryKey[1] === id,
       })
       qc.invalidateQueries({ queryKey: userKeys.all })
       qc.invalidateQueries({ queryKey: ["activity-feed"] })
+      qc.invalidateQueries({ queryKey: adminKeys.all })
     },
   })
 }

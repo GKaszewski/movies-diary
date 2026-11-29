@@ -201,10 +201,19 @@ impl super::InstanceBlocklistPort for NoopInstanceBlocklist {
     ) -> Result<Vec<crate::models::BlockedDomainInfo>, DomainError> {
         Ok(vec![])
     }
-    async fn add_blocked_domain(&self, _: &str, _: Option<&str>) -> Result<(), DomainError> {
+    async fn add_blocked_domain(
+        &self,
+        _: &crate::value_objects::RemoteDomain,
+        _: Option<&crate::value_objects::ModerationReason>,
+        _: &crate::models::ModerationAction,
+    ) -> Result<(), DomainError> {
         Ok(())
     }
-    async fn remove_blocked_domain(&self, _: &str) -> Result<(), DomainError> {
+    async fn remove_blocked_domain(
+        &self,
+        _: &crate::value_objects::RemoteDomain,
+        _: &crate::models::ModerationAction,
+    ) -> Result<(), DomainError> {
         Ok(())
     }
 }

@@ -197,6 +197,7 @@ async fn delete_account(
         actor,
         target,
         password,
+        None,
     )
     .await
 }

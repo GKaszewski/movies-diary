@@ -28,6 +28,10 @@ pub const PURGED_USER_TABLES: &[(&str, &str)] = &[
 
 pub const RETAINED_USER_TABLES: &[&str] = &["ap_local_actors"];
 
+/// User-referencing tables neither the purge nor the tombstone cleanup touches: the
+/// Moderation Log outlives the accounts it names (ADR-0017).
+pub const PRESERVED_USER_TABLES: &[(&str, &str)] = &[("moderation_log", "admin_user_id")];
+
 pub const URL_KEYED_USER_COLUMNS: &[(&str, &str)] = &[
     ("ap_announces", "object_url"),
     ("ap_announces", "actor_url"),

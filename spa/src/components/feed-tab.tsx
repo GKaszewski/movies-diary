@@ -2,6 +2,7 @@ import { useCallback, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Film, RefreshCw } from "lucide-react"
 import { ReviewCard } from "@/components/review-card"
+import { AdminReviewMenu } from "@/components/admin-review-menu"
 import { EmptyState } from "@/components/empty-state"
 import { SwipeToDelete } from "@/components/swipe-to-delete"
 import { VirtualList } from "@/components/virtual-list"
@@ -104,6 +105,15 @@ export function FeedTab() {
                 actorUrl={entry.actor_url}
                 onEdit={isOwn ? () => setEditingEntry(entry) : undefined}
                 onShowDetail={entry.review.comment ? () => setDetailEntry(entry) : undefined}
+                moderation={
+                  <AdminReviewMenu
+                    reviewId={entry.review.id}
+                    authorId={entry.user_id}
+                    authorName={entry.user_display_name}
+                    movieTitle={entry.movie.title}
+                    isFederated={entry.is_federated}
+                  />
+                }
               />
             )
             return isOwn ? (

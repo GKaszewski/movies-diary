@@ -200,7 +200,7 @@ async fn redelivered_delete_gets_a_fresh_activity_id_known_k_ap_limitation() {
 #[tokio::test]
 async fn a_deleted_account_sends_nothing_but_its_delete() {
     let mut h = harness().await;
-    h.store.mark_deleted(&h.user, &[]).await.unwrap();
+    h.store.mark_deleted(&h.user, &[], None).await.unwrap();
     let logged = DomainEvent::ReviewLogged {
         review_id: domain::value_objects::ReviewId::generate(),
         user_id: h.user.clone(),

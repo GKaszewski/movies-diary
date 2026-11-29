@@ -150,6 +150,7 @@ pub async fn get_movie_detail(
                 .items
                 .iter()
                 .map(|e| SocialReviewDto {
+                    review_id: e.review().id().value(),
                     user_display: e.user_display_name().to_string(),
                     user_id: e.review().user_id().value(),
                     rating: e.review().rating().value(),

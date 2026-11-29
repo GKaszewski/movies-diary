@@ -101,7 +101,7 @@ async fn fixture(notify_fails: bool, tombstoned: bool) -> Fixture {
     let alice = test_user("alice");
     store.save(&alice).await.unwrap();
     if tombstoned {
-        store.mark_deleted(alice.id(), &[]).await.unwrap();
+        store.mark_deleted(alice.id(), &[], None).await.unwrap();
     }
     let log: Log = Arc::default();
     let purger = Arc::new(Purger {

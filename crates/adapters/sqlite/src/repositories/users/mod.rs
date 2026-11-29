@@ -162,6 +162,7 @@ impl UserRepository for SqliteUserRepository {
         &self,
         user_id: &UserId,
         events: &[domain::events::DomainEvent],
+        moderation: Option<&domain::models::ModerationAction>,
     ) -> Result<(), DomainError> {
         let id_str = user_id.value().to_string();
         let mut tx = self
@@ -206,6 +207,9 @@ impl UserRepository for SqliteUserRepository {
             .await
             .map_err(crate::shared::map_sqlx_error)?;
         crate::shared::enqueue_events(&mut tx, events).await?;
+        if let Some(action) = moderation {
+            crate::repositories::record_moderation_action(&mut tx, action).await?;
+        }
         tx.commit().await.map_err(crate::shared::map_sqlx_error)
     }
 

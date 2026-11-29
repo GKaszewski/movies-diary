@@ -1,7 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import { useMutation } from "@tanstack/react-query"
 import {
   ArrowLeft,
   BookOpen,
@@ -10,8 +9,8 @@ import {
   Key,
   List,
   LogOut,
-  RefreshCw,
   ShieldBan,
+  ShieldCheck,
   Sparkles,
   Target,
   Trash2,
@@ -22,7 +21,7 @@ import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { useAuth, useIsAdmin } from "@/components/auth-provider"
 import { DeleteAccountDialog } from "@/components/delete-account-dialog"
-import { reindexSearch, useDeleteOwnAccount } from "@/features/users"
+import { useDeleteOwnAccount } from "@/features/users"
 import { useSettings, useUpdateSettings } from "@/features/goals"
 import type { UpdateUserSettingsRequest } from "@/features/goals"
 import { useDocumentTitle } from "@/hooks/use-document-title"
@@ -86,10 +85,19 @@ function SettingsPage() {
 
   const social: SettingsItem[] = [
     {
-      label: isAdmin ? t("settings.blockedUsersAndDomains") : t("settings.blockedUsers"),
-      description: isAdmin ? t("settings.blockedUsersDescAdmin") : t("settings.blockedUsersDesc"),
+      label: t("settings.blockedUsers"),
+      description: t("settings.blockedUsersDesc"),
       to: "/settings/blocked",
       icon: <ShieldBan className="size-4" />,
+    },
+  ]
+
+  const admin: SettingsItem[] = [
+    {
+      label: t("settings.adminPanel"),
+      description: t("settings.adminPanelDesc"),
+      to: "/admin",
+      icon: <ShieldCheck className="size-4" />,
     },
   ]
 
@@ -114,7 +122,7 @@ function SettingsPage() {
 
       <PrivacySection />
 
-      {isAdmin && <AdminActions />}
+      {isAdmin && <SettingsGroup label={t("settings.admin")} items={admin} />}
 
       <Button
         variant="ghost"
@@ -261,37 +269,6 @@ function PrivacySection() {
             onCheckedChange={(checked) => toggle({ federate_watchlist: checked })}
             disabled={disabled}
           />
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function AdminActions() {
-  const { t } = useTranslation()
-  const reindex = useMutation({
-    mutationFn: reindexSearch,
-  })
-
-  return (
-    <div>
-      <p className="mb-1.5 px-1 text-xs font-medium text-muted-foreground">
-        {t("settings.admin")}
-      </p>
-      <div className="divide-y divide-border rounded-xl bg-card">
-        <div className="flex items-center gap-3 p-3">
-          <span className="text-muted-foreground">
-            <RefreshCw className={`size-4 ${reindex.isPending ? "animate-spin" : ""}`} />
-          </span>
-          <div className="flex-1">
-            <p className="text-sm font-medium">{t("settings.rebuildSearch")}</p>
-            <p className="text-xs text-muted-foreground">
-              {reindex.isSuccess ? t("settings.rebuildSearchDone") : t("settings.rebuildSearchDesc")}
-            </p>
-          </div>
-          <Button variant="outline" size="sm" onClick={() => reindex.mutate()} disabled={reindex.isPending}>
-            {reindex.isPending ? t("common.generating") : t("common.run")}
-          </Button>
         </div>
       </div>
     </div>

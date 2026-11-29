@@ -8,7 +8,7 @@ use crate::{
 };
 use api_types::{
     ActivityFeedQueryParams, ActivityFeedResponse, DiaryQueryParams, DiaryResponse,
-    EditReviewRequest, ExportQueryParams, LogReviewRequest,
+    EditReviewRequest, ExportQueryParams, LogReviewRequest, ModerationReasonParams,
 };
 use application::diary::{
     commands::{DeleteReviewCommand, EditReviewCommand},
@@ -72,11 +72,12 @@ pub async fn post_review(
 
 #[utoipa::path(
     delete, path = "/api/v1/reviews/{id}",
-    params(("id" = Uuid, Path, description = "Review ID")),
+    params(("id" = Uuid, Path, description = "Review ID"), ModerationReasonParams),
     responses(
         (status = 204, description = "Review deleted"),
+        (status = 400, description = "Reason too long", body = api_types::ErrorResponse),
         (status = 401, description = "Unauthorized", body = api_types::ErrorResponse),
-        (status = 403, description = "Forbidden", body = api_types::ErrorResponse),
+        (status = 403, description = "Neither the author nor an admin, or a federated review", body = api_types::ErrorResponse),
         (status = 404, description = "Review not found", body = api_types::ErrorResponse),
     ),
     security(("bearer_auth" = []))
@@ -85,10 +86,12 @@ pub async fn delete_review(
     State(state): State<AppState>,
     AuthenticatedUser(user_id): AuthenticatedUser,
     PathId(review_id): PathId<Uuid>,
+    Params(params): Params<ModerationReasonParams>,
 ) -> Result<StatusCode, ApiError> {
     let cmd = DeleteReviewCommand {
         review_id,
         requesting_user_id: user_id.value(),
+        reason: params.reason,
     };
     delete_review::execute(&state.app_ctx.deps.diary.delete_review, cmd).await?;
     Ok(StatusCode::NO_CONTENT)

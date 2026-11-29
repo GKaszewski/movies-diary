@@ -535,6 +535,7 @@ async fn deleting_the_last_review_removes_the_movie_and_records_both_events() {
                 user_id: user_id.clone(),
             }],
             &[movie_deleted(&movie)],
+            None,
         )
         .await
         .unwrap();
@@ -565,6 +566,7 @@ async fn deleting_a_review_while_another_remains_keeps_the_movie_and_records_one
                 user_id: user_id.clone(),
             }],
             &[movie_deleted(&movie)],
+            None,
         )
         .await
         .unwrap();
@@ -598,7 +600,7 @@ async fn fake_mark_deleted_mirrors_the_sqlite_tombstone() {
     };
 
     store
-        .mark_deleted(user.id(), std::slice::from_ref(&event))
+        .mark_deleted(user.id(), std::slice::from_ref(&event), None)
         .await
         .unwrap();
 
@@ -637,17 +639,17 @@ async fn fake_mark_deleted_refuses_unknown_and_already_deleted_users() {
     };
 
     let unknown = store
-        .mark_deleted(&UserId::generate(), std::slice::from_ref(&event))
+        .mark_deleted(&UserId::generate(), std::slice::from_ref(&event), None)
         .await;
     assert!(matches!(unknown, Err(DomainError::NotFound(_))));
     assert!(store.recorded_events().is_empty());
 
     store
-        .mark_deleted(user.id(), std::slice::from_ref(&event))
+        .mark_deleted(user.id(), std::slice::from_ref(&event), None)
         .await
         .unwrap();
     let again = store
-        .mark_deleted(user.id(), std::slice::from_ref(&event))
+        .mark_deleted(user.id(), std::slice::from_ref(&event), None)
         .await;
     assert!(matches!(again, Err(DomainError::NotFound(_))));
     assert_eq!(

@@ -53,6 +53,7 @@ impl ReviewRepository for InMemoryStore {
         movie_id: &MovieId,
         review_events: &[DomainEvent],
         orphan_events: &[DomainEvent],
+        moderation: Option<&crate::models::ModerationAction>,
     ) -> Result<(), DomainError> {
         let movie = movie_id.value();
         let still_referenced = {
@@ -61,6 +62,7 @@ impl ReviewRepository for InMemoryStore {
             reviews.values().any(|r| r.movie_id().value() == movie)
         };
         self.record_events(review_events);
+        self.record_moderation(moderation);
         if !still_referenced && self.movies.read().unwrap().contains_key(&movie) {
             self.remove_movie_with_cascades(movie);
             self.record_events(orphan_events);

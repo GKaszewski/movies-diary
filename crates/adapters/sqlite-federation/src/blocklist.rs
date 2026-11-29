@@ -7,25 +7,27 @@ use sqlx::Row;
 use super::SqliteFederationRepository;
 use sqlite::persistence::datetime_to_str;
 
+pub(crate) const BLOCK_DOMAIN_SQL: &str =
+    "INSERT INTO blocked_domains (domain, reason, blocked_at) VALUES (?1, ?2, ?3)
+     ON CONFLICT(domain) DO UPDATE SET reason = excluded.reason";
+pub(crate) const UNBLOCK_DOMAIN_SQL: &str = "DELETE FROM blocked_domains WHERE domain = ?1";
+
 #[async_trait]
 impl DomainBlocklist for SqliteFederationRepository {
     async fn add_blocked_domain(&self, domain: &str, reason: Option<&str>) -> Result<()> {
         let now = Utc::now().naive_utc();
         let ts = datetime_to_str(&now);
-        sqlx::query(
-            "INSERT INTO blocked_domains (domain, reason, blocked_at) VALUES (?1, ?2, ?3)
-             ON CONFLICT(domain) DO UPDATE SET reason = excluded.reason",
-        )
-        .bind(domain)
-        .bind(reason)
-        .bind(&ts)
-        .execute(&self.pool)
-        .await?;
+        sqlx::query(BLOCK_DOMAIN_SQL)
+            .bind(domain)
+            .bind(reason)
+            .bind(&ts)
+            .execute(&self.pool)
+            .await?;
         Ok(())
     }
 
     async fn remove_blocked_domain(&self, domain: &str) -> Result<()> {
-        sqlx::query("DELETE FROM blocked_domains WHERE domain = ?1")
+        sqlx::query(UNBLOCK_DOMAIN_SQL)
             .bind(domain)
             .execute(&self.pool)
             .await?;

@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { del, get, post } from "@/lib/api/client"
+import { get, post } from "@/lib/api/client"
 
 export const remoteActorDtoSchema = z.object({
   handle: z.string(),
@@ -34,19 +34,6 @@ export const actorUrlRequestSchema = z.object({
   actor_url: z.string(),
 })
 export type ActorUrlRequest = z.infer<typeof actorUrlRequestSchema>
-
-export const blockedDomainResponseSchema = z.object({
-  domain: z.string(),
-  reason: z.string().optional(),
-  blocked_at: z.string(),
-})
-export type BlockedDomainResponse = z.infer<typeof blockedDomainResponseSchema>
-
-export const addBlockedDomainRequestSchema = z.object({
-  domain: z.string(),
-  reason: z.string().optional(),
-})
-export type AddBlockedDomainRequest = z.infer<typeof addBlockedDomainRequestSchema>
 
 export const blockedActorResponseSchema = z.object({
   url: z.string(),
@@ -113,18 +100,6 @@ function removeFollower(data: ActorUrlRequest) {
   return post("/social/followers/remove", data)
 }
 
-function getBlockedDomains() {
-  return get<BlockedDomainResponse[]>("/admin/blocked-domains")
-}
-
-function addBlockedDomain(data: AddBlockedDomainRequest) {
-  return post("/admin/blocked-domains", data)
-}
-
-function removeBlockedDomain(domain: string) {
-  return del(`/admin/blocked-domains/${domain}`)
-}
-
 function blockActor(data: ActorUrlRequest) {
   return post("/social/block", data)
 }
@@ -146,7 +121,6 @@ export const socialKeys = {
   relationship: (url: string) => ["relationship", url] as const,
   userFollowing: (id: string) => ["following", id] as const,
   userFollowers: (id: string) => ["followers", id] as const,
-  blockedDomains: ["blocked-domains"] as const,
   blockedActors: ["blocked-actors"] as const,
 }
 
@@ -274,33 +248,6 @@ export function useRemoveFollower() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: socialKeys.followers })
       qc.invalidateQueries({ queryKey: ["relationship"] })
-    },
-  })
-}
-
-export function useBlockedDomains() {
-  return useQuery({
-    queryKey: socialKeys.blockedDomains,
-    queryFn: getBlockedDomains,
-  })
-}
-
-export function useAddBlockedDomain() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (data: AddBlockedDomainRequest) => addBlockedDomain(data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: socialKeys.blockedDomains })
-    },
-  })
-}
-
-export function useRemoveBlockedDomain() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (domain: string) => removeBlockedDomain(domain),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: socialKeys.blockedDomains })
     },
   })
 }

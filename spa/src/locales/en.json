@@ -170,9 +170,7 @@
     "webhookTokens": "Webhook Tokens",
     "webhookTokensDesc": "Jellyfin, Plex",
     "blockedUsers": "Blocked Users",
-    "blockedUsersAndDomains": "Blocked Users & Domains",
     "blockedUsersDesc": "Manage blocked users",
-    "blockedUsersDescAdmin": "Users & domains",
     "logOut": "Log Out",
     "account": "Account",
     "data": "Data",
@@ -199,7 +197,9 @@
     "deleteAccountDesc": "Permanently delete your account and everything in it",
     "deleteAccountWarning": "This is permanent and cannot be undone. Your reviews, watchlist, goals and follows will be removed, fediverse servers will be notified that your account is gone, and your username can never be reused.",
     "deleteAccountPassword": "Enter your password to confirm",
-    "deleteAccountConfirm": "Delete my account"
+    "deleteAccountConfirm": "Delete my account",
+    "adminPanel": "Admin",
+    "adminPanelDesc": "Users, domains, moderation log"
   },
   "deleteUser": {
     "action": "Delete user",
@@ -455,5 +455,62 @@
     "presetSaved": "Preset saved",
     "presetDeleted": "Preset deleted",
     "noPresets": "No saved presets"
+  },
+  "moderation": {
+    "menuLabel": "Moderation",
+    "removeReview": "Remove review",
+    "removeReviewTitle": "Remove {{name}}'s review of {{title}}?",
+    "removeReviewWarning": "The review is deleted for good and fediverse servers are told it is gone. The removal is recorded in the moderation log.",
+    "reviewRemoved": "Review removed",
+    "reasonLabel": "Reason (optional, shown in the moderation log)",
+    "reasonPlaceholder": "e.g. spam, advertising",
+    "errors": {
+      "reasonTooLong": "The reason is too long",
+      "cannotRemove": "This review cannot be removed here",
+      "alreadyGone": "This review no longer exists",
+      "generic": "Could not remove the review"
+    }
+  },
+  "admin": {
+    "title": "Admin",
+    "adminsOnly": "Only admins can see this page",
+    "pageRange": "{{first}}–{{last}} of {{total}}",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "tabs": {
+      "users": "Users",
+      "domains": "Domains",
+      "log": "Log",
+      "maintenance": "Maintenance"
+    },
+    "users": {
+      "searchPlaceholder": "Search by username",
+      "none": "No accounts found",
+      "account": "Account",
+      "joined": "Joined",
+      "reviews": "Reviews",
+      "actions": "Actions",
+      "adminBadge": "admin"
+    },
+    "domains": {
+      "invalid": "Enter a domain name like example.com",
+      "failed": "Could not update the blocklist",
+      "unblockTitle": "Unblock {{domain}}?",
+      "unblockWarning": "Servers on this domain can reach this instance again. The change is recorded in the moderation log."
+    },
+    "log": {
+      "empty": "No moderation actions yet",
+      "emptyDesc": "Review removals, account deletions and domain blocks by admins appear here.",
+      "action": "Action",
+      "admin": "Admin",
+      "when": "When",
+      "targetReview": "{{name}} · {{title}}",
+      "actions": {
+        "review_removed": "Review removed",
+        "account_deleted": "Account deleted",
+        "domain_blocked": "Domain blocked",
+        "domain_unblocked": "Domain unblocked"
+      }
+    }
   }
 }

@@ -43,7 +43,6 @@ pub struct FederationRepos {
 
 pub struct ActivityPubWire {
     pub document: std::sync::Arc<dyn domain::ports::ApDocumentPort>,
-    pub blocklist: std::sync::Arc<dyn domain::ports::InstanceBlocklistPort>,
     pub backfill: std::sync::Arc<dyn domain::ports::ApBackfillPort>,
     pub service: std::sync::Arc<ActivityPubService>,
     pub router: axum::Router,
@@ -190,8 +189,6 @@ pub async fn wire(deps: ActivityPubDeps) -> anyhow::Result<ActivityPubWire> {
     Ok(ActivityPubWire {
         document: std::sync::Arc::clone(&ports)
             as std::sync::Arc<dyn domain::ports::ApDocumentPort>,
-        blocklist: std::sync::Arc::clone(&ports)
-            as std::sync::Arc<dyn domain::ports::InstanceBlocklistPort>,
         backfill: ports as std::sync::Arc<dyn domain::ports::ApBackfillPort>,
         service: concrete,
         router,

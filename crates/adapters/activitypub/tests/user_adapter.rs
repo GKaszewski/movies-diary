@@ -11,7 +11,7 @@ async fn adapter_with_deleted_alice() -> (DomainUserRepoAdapter, uuid::Uuid) {
     let store = InMemoryStore::new();
     let alice = test_user("alice");
     store.save(&alice).await.unwrap();
-    store.mark_deleted(alice.id(), &[]).await.unwrap();
+    store.mark_deleted(alice.id(), &[], None).await.unwrap();
     let adapter = DomainUserRepoAdapter::new(store, InstanceIdentity::new("https://md.example"));
     (adapter, alice.id().value())
 }

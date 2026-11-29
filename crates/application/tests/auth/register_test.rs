@@ -89,7 +89,7 @@ async fn registration_refuses_a_retired_username() {
         .await
         .unwrap()
         .unwrap();
-    users.mark_deleted(old.id(), &[]).await.unwrap();
+    users.mark_deleted(old.id(), &[], None).await.unwrap();
     users.delete_user(old.id());
 
     let err = register::execute(&deps, register_command("new@example.com", "Ghost"))

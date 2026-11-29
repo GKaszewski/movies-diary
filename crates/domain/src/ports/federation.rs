@@ -3,7 +3,8 @@ use uuid::Uuid;
 
 use crate::{
     errors::DomainError,
-    models::{BlockedDomainInfo, FollowedActorInfo},
+    models::{BlockedDomainInfo, FollowedActorInfo, ModerationAction},
+    value_objects::{ModerationReason, RemoteDomain},
 };
 
 #[async_trait]
@@ -27,12 +28,19 @@ pub trait ApDocumentPort: Send + Sync {
 #[async_trait]
 pub trait InstanceBlocklistPort: Send + Sync {
     async fn get_blocked_domains(&self) -> Result<Vec<BlockedDomainInfo>, DomainError>;
+    /// Blocks `domain` and records `moderation` in the same transaction.
     async fn add_blocked_domain(
         &self,
-        domain: &str,
-        reason: Option<&str>,
+        domain: &RemoteDomain,
+        reason: Option<&ModerationReason>,
+        moderation: &ModerationAction,
     ) -> Result<(), DomainError>;
-    async fn remove_blocked_domain(&self, domain: &str) -> Result<(), DomainError>;
+    /// Unblocks `domain` and records `moderation` in the same transaction.
+    async fn remove_blocked_domain(
+        &self,
+        domain: &RemoteDomain,
+        moderation: &ModerationAction,
+    ) -> Result<(), DomainError>;
 }
 
 #[async_trait]

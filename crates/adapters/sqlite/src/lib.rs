@@ -8,9 +8,10 @@ mod shared;
 pub use event_queue::{DbEventQueueConfig, SqliteEventQueue};
 use repositories::SqliteUserSettingsRepository;
 pub use repositories::{
-    PAYLOAD_KEYED_USER_COLUMNS, PURGED_USER_TABLES, RETAINED_USER_TABLES, SqliteAccountPurger,
-    SqliteApContentQuery, SqliteDiaryRepository, SqliteGoalRepository, SqliteImageRefAdapter,
-    SqliteImportProfileRepository, SqliteImportSessionRepository, SqliteInsightsQuery,
+    PAYLOAD_KEYED_USER_COLUMNS, PRESERVED_USER_TABLES, PURGED_USER_TABLES, RETAINED_USER_TABLES,
+    SqliteAccountPurger, SqliteAdminUserQuery, SqliteApContentQuery, SqliteDiaryRepository,
+    SqliteGoalRepository, SqliteImageRefAdapter, SqliteImportProfileRepository,
+    SqliteImportSessionRepository, SqliteInsightsQuery, SqliteModerationLogQuery,
     SqliteMovieDeduplicator, SqliteMovieProfileRepository, SqliteMovieRepository,
     SqlitePersonAdapter, SqliteProcessedEventLedger, SqliteProfileFieldsRepository,
     SqliteRefreshSessionAdapter, SqliteRemoteGoalRepository, SqliteReviewRepository,
@@ -21,6 +22,7 @@ pub use repositories::{
 };
 
 pub mod persistence {
+    pub use crate::repositories::record_moderation_action;
     pub use crate::shared::{datetime_to_str, enqueue_events};
 }
 
@@ -56,6 +58,8 @@ pub struct SqliteWireOutput {
     pub federation_settings: std::sync::Arc<dyn domain::ports::UserFederationSettingsQuery>,
     pub remote_goal: std::sync::Arc<dyn domain::ports::RemoteGoalRepository>,
     pub deduplicator: std::sync::Arc<dyn domain::ports::MovieDeduplicator>,
+    pub moderation_log: std::sync::Arc<dyn domain::ports::ModerationLogQuery>,
+    pub admin_users: std::sync::Arc<dyn domain::ports::AdminUserQuery>,
 }
 
 pub async fn wire(database_url: &str) -> anyhow::Result<SqliteWireOutput> {
@@ -110,6 +114,8 @@ pub async fn wire_pool(pool: SqlitePool) -> anyhow::Result<SqliteWireOutput> {
         user_settings: std::sync::Arc::clone(&user_settings_repo) as _,
         federation_settings: user_settings_repo as _,
         remote_goal: std::sync::Arc::new(SqliteRemoteGoalRepository::new(pool.clone())) as _,
-        deduplicator: std::sync::Arc::new(SqliteMovieDeduplicator::new(pool)) as _,
+        deduplicator: std::sync::Arc::new(SqliteMovieDeduplicator::new(pool.clone())) as _,
+        moderation_log: std::sync::Arc::new(SqliteModerationLogQuery::new(pool.clone())) as _,
+        admin_users: std::sync::Arc::new(SqliteAdminUserQuery::new(pool)) as _,
     })
 }

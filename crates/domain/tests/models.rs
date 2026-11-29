@@ -2,6 +2,8 @@
 mod constructors_test;
 #[path = "models/goal_test.rs"]
 mod goal_test;
+#[path = "models/moderation_test.rs"]
+mod moderation_test;
 #[path = "models/person_test.rs"]
 mod person_test;
 #[path = "models/review_test.rs"]

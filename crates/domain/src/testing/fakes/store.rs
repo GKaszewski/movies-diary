@@ -65,6 +65,8 @@ pub struct InMemoryStore {
     pub(super) blocked: RwLock<Vec<(Uuid, SocialIdentity)>>,
     pub(super) processed_events: RwLock<HashMap<(Uuid, String), LedgerRow>>,
     pub(super) recorded_events: RwLock<Vec<crate::events::DomainEvent>>,
+    pub(super) moderation_log: RwLock<Vec<crate::models::ModerationAction>>,
+    pub(super) blocked_domains: RwLock<Vec<crate::models::BlockedDomainInfo>>,
 }
 
 impl InMemoryStore {
@@ -90,6 +92,8 @@ impl InMemoryStore {
             blocked: RwLock::default(),
             processed_events: RwLock::default(),
             recorded_events: RwLock::default(),
+            moderation_log: RwLock::default(),
+            blocked_domains: RwLock::default(),
         })
     }
 
@@ -108,6 +112,16 @@ impl InMemoryStore {
             .write()
             .unwrap()
             .extend_from_slice(events);
+    }
+
+    pub fn moderation_actions(&self) -> Vec<crate::models::ModerationAction> {
+        self.moderation_log.read().unwrap().clone()
+    }
+
+    pub(super) fn record_moderation(&self, moderation: Option<&crate::models::ModerationAction>) {
+        if let Some(action) = moderation {
+            self.moderation_log.write().unwrap().push(action.clone());
+        }
     }
 
     pub fn movie_count(&self) -> usize {

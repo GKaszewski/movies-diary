@@ -106,6 +106,7 @@ function MovieDetailPage() {
       )}
 
       <CommunityReviews
+        movieTitle={movie.title}
         reviews={reviews}
         onShowDetail={setDetailReview}
       />

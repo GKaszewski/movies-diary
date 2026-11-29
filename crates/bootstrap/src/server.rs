@@ -104,6 +104,9 @@ async fn assemble(
         remote_goal: db.remote_goal,
         refresh_session: db.refresh_session,
         federated_profile: social.federated_profile,
+        moderation_log: db.moderation_log,
+        admin_users: db.admin_users,
+        instance_blocklist: social.instance_blocklist,
     };
 
     let services = application::Services {
@@ -128,8 +131,6 @@ async fn assemble(
         instance,
         #[cfg(feature = "federation")]
         ap_document: social.ap_document,
-        #[cfg(feature = "federation")]
-        ap_blocklist: social.ap_blocklist,
     };
 
     let state = AppState {

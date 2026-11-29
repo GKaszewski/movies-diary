@@ -5,6 +5,7 @@ pub mod ports;
 pub mod services;
 pub mod worker;
 
+pub mod admin;
 pub mod auth;
 pub mod diary;
 pub mod goals;

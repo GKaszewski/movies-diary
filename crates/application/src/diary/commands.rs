@@ -23,6 +23,8 @@ pub struct LogReviewCommand {
 pub struct DeleteReviewCommand {
     pub review_id: Uuid,
     pub requesting_user_id: Uuid,
+    /// Recorded in the Moderation Log when an Admin removes someone else's Review.
+    pub reason: Option<String>,
 }
 
 pub struct EditReviewCommand {

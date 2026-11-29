@@ -1,3 +1,4 @@
+pub mod admin;
 pub mod auth;
 pub mod common;
 pub mod diary;
@@ -14,6 +15,7 @@ pub mod watchlist;
 pub mod webhook;
 pub mod wrapup;
 
+pub use admin::*;
 pub use auth::*;
 pub use common::*;
 pub use diary::*;

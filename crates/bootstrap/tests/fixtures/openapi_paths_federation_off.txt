@@ -7,6 +7,8 @@ DELETE /api/v1/users/{id}
 DELETE /api/v1/watchlist/{movie_id}
 DELETE /api/v1/wrapups/{id}
 GET /api/v1/activity-feed
+GET /api/v1/admin/moderation-log
+GET /api/v1/admin/users
 GET /api/v1/diary
 GET /api/v1/diary/export
 GET /api/v1/goals

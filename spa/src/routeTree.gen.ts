@@ -18,6 +18,7 @@ import { Route as AppSearchRouteImport } from './routes/_app/search'
 import { Route as AppProfileRouteImport } from './routes/_app/profile'
 import { Route as AppInsightsRouteImport } from './routes/_app/insights'
 import { Route as AppDiaryRouteImport } from './routes/_app/diary'
+import { Route as AppAdminRouteImport } from './routes/_app/admin'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
 import { Route as AppWrapupIdRouteImport } from './routes/_app/wrapup.$id'
 import { Route as AppUsersIdRouteImport } from './routes/_app/users.$id'
@@ -72,6 +73,11 @@ const AppInsightsRoute = AppInsightsRouteImport.update({
 const AppDiaryRoute = AppDiaryRouteImport.update({
   id: '/diary',
   path: '/diary',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminRoute = AppAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSettingsIndexRoute = AppSettingsIndexRouteImport.update({
@@ -134,6 +140,7 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
+  '/admin': typeof AppAdminRoute
   '/diary': typeof AppDiaryRoute
   '/insights': typeof AppInsightsRoute
   '/profile': typeof AppProfileRoute
@@ -154,6 +161,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
+  '/admin': typeof AppAdminRoute
   '/diary': typeof AppDiaryRoute
   '/insights': typeof AppInsightsRoute
   '/profile': typeof AppProfileRoute
@@ -177,6 +185,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
+  '/_app/admin': typeof AppAdminRoute
   '/_app/diary': typeof AppDiaryRoute
   '/_app/insights': typeof AppInsightsRoute
   '/_app/profile': typeof AppProfileRoute
@@ -201,6 +210,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/register'
+    | '/admin'
     | '/diary'
     | '/insights'
     | '/profile'
@@ -221,6 +231,7 @@ export interface FileRouteTypes {
   to:
     | '/login'
     | '/register'
+    | '/admin'
     | '/diary'
     | '/insights'
     | '/profile'
@@ -243,6 +254,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/login'
     | '/register'
+    | '/_app/admin'
     | '/_app/diary'
     | '/_app/insights'
     | '/_app/profile'
@@ -333,6 +345,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDiaryRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/admin': {
+      id: '/_app/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AppAdminRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings/': {
       id: '/_app/settings/'
       path: '/settings'
@@ -414,6 +433,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppAdminRoute: typeof AppAdminRoute
   AppDiaryRoute: typeof AppDiaryRoute
   AppInsightsRoute: typeof AppInsightsRoute
   AppProfileRoute: typeof AppProfileRoute
@@ -434,6 +454,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppAdminRoute: AppAdminRoute,
   AppDiaryRoute: AppDiaryRoute,
   AppInsightsRoute: AppInsightsRoute,
   AppProfileRoute: AppProfileRoute,

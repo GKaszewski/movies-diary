@@ -52,6 +52,7 @@ uuid_id!(WebhookTokenId);
 uuid_id!(WrapUpId);
 uuid_id!(GoalId);
 uuid_id!(PersonId);
+uuid_id!(ModerationActionId);
 
 impl PersonId {
     pub fn from_external(external_id: &crate::models::person::ExternalPersonId) -> Self {

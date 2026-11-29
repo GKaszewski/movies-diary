@@ -1,6 +1,8 @@
+mod admin_user;
 mod enrichment;
 mod federation;
 mod feed;
+mod moderation;
 mod movie;
 mod refresh_session;
 mod review;
@@ -22,10 +24,12 @@ pub mod watch_event;
 pub mod watchlist;
 pub mod wrapup;
 
+pub use admin_user::*;
 pub use enrichment::*;
 pub use federation::*;
 pub use feed::*;
 pub use insights::*;
+pub use moderation::*;
 pub use movie::*;
 pub use review::*;
 pub use stats::{

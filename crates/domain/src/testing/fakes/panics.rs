@@ -563,6 +563,7 @@ impl ReviewRepository for PanicReviewRepository {
         _: &MovieId,
         _: &[DomainEvent],
         _: &[DomainEvent],
+        _: Option<&crate::models::ModerationAction>,
     ) -> Result<(), DomainError> {
         panic!("PanicReviewRepository called")
     }
@@ -668,7 +669,12 @@ impl UserRepository for PanicUserRepository {
     ) -> Result<(), DomainError> {
         panic!("PanicUserRepository called")
     }
-    async fn mark_deleted(&self, _: &UserId, _: &[DomainEvent]) -> Result<(), DomainError> {
+    async fn mark_deleted(
+        &self,
+        _: &UserId,
+        _: &[DomainEvent],
+        _: Option<&crate::models::ModerationAction>,
+    ) -> Result<(), DomainError> {
         panic!("PanicUserRepository called")
     }
     async fn find_tombstoned_by_id(
@@ -784,5 +790,56 @@ impl crate::ports::RemoteGoalRepository for PanicRemoteGoalRepository {
         _: &str,
     ) -> Result<Vec<crate::models::RemoteGoalEntry>, DomainError> {
         panic!("PanicRemoteGoalRepository called")
+    }
+}
+
+pub struct PanicModerationLogQuery;
+
+#[async_trait]
+impl crate::ports::ModerationLogQuery for PanicModerationLogQuery {
+    async fn list_moderation_actions(
+        &self,
+        _: &PageParams,
+    ) -> Result<Paginated<crate::models::ModerationAction>, DomainError> {
+        panic!("PanicModerationLogQuery called")
+    }
+}
+
+pub struct PanicAdminUserQuery;
+
+#[async_trait]
+impl crate::ports::AdminUserQuery for PanicAdminUserQuery {
+    async fn list_users_for_admin(
+        &self,
+        _: Option<&str>,
+        _: &PageParams,
+    ) -> Result<Paginated<crate::models::AdminUserSummary>, DomainError> {
+        panic!("PanicAdminUserQuery called")
+    }
+}
+
+pub struct PanicInstanceBlocklist;
+
+#[async_trait]
+impl crate::ports::InstanceBlocklistPort for PanicInstanceBlocklist {
+    async fn get_blocked_domains(
+        &self,
+    ) -> Result<Vec<crate::models::BlockedDomainInfo>, DomainError> {
+        panic!("PanicInstanceBlocklist called")
+    }
+    async fn add_blocked_domain(
+        &self,
+        _: &crate::value_objects::RemoteDomain,
+        _: Option<&crate::value_objects::ModerationReason>,
+        _: &crate::models::ModerationAction,
+    ) -> Result<(), DomainError> {
+        panic!("PanicInstanceBlocklist called")
+    }
+    async fn remove_blocked_domain(
+        &self,
+        _: &crate::value_objects::RemoteDomain,
+        _: &crate::models::ModerationAction,
+    ) -> Result<(), DomainError> {
+        panic!("PanicInstanceBlocklist called")
     }
 }

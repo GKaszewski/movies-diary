@@ -3,8 +3,8 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use domain::{
     errors::DomainError,
-    models::{BlockedDomainInfo, FollowedActorInfo},
-    ports::{ApBackfillPort, ApDocumentPort, InstanceBlocklistPort, UserRepository},
+    models::FollowedActorInfo,
+    ports::{ApBackfillPort, ApDocumentPort, UserRepository},
     value_objects::UserId,
 };
 use k_ap::ActivityPubService;
@@ -55,37 +55,6 @@ impl ApDocumentPort for ApServiceAdapter {
     ) -> Result<String, DomainError> {
         self.service
             .following_collection_json(user_id, page)
-            .await
-            .map_err(ap_err)
-    }
-}
-
-#[async_trait]
-impl InstanceBlocklistPort for ApServiceAdapter {
-    async fn get_blocked_domains(&self) -> Result<Vec<BlockedDomainInfo>, DomainError> {
-        let domains = self.service.get_blocked_domains().await.map_err(ap_err)?;
-        Ok(domains
-            .into_iter()
-            .map(|d| BlockedDomainInfo {
-                domain: d.domain,
-                reason: d.reason,
-                blocked_at: d.blocked_at,
-            })
-            .collect())
-    }
-    async fn add_blocked_domain(
-        &self,
-        domain: &str,
-        reason: Option<&str>,
-    ) -> Result<(), DomainError> {
-        self.service
-            .add_blocked_domain(domain, reason)
-            .await
-            .map_err(ap_err)
-    }
-    async fn remove_blocked_domain(&self, domain: &str) -> Result<(), DomainError> {
-        self.service
-            .remove_blocked_domain(domain)
             .await
             .map_err(ap_err)
     }

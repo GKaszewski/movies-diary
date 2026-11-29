@@ -40,6 +40,8 @@ pub struct DatabaseOutput {
     pub refresh_session: Arc<dyn RefreshSessionRepository>,
     pub processed_events: Arc<dyn domain::ports::ProcessedEventLedger>,
     pub deduplicator: Arc<dyn MovieDeduplicator>,
+    pub moderation_log: Arc<dyn domain::ports::ModerationLogQuery>,
+    pub admin_users: Arc<dyn domain::ports::AdminUserQuery>,
     pub account_purger: Arc<dyn domain::ports::AccountPurger>,
     pub image_ref_command: Arc<dyn ImageRefCommand>,
     pub image_ref_query: Arc<dyn ImageRefQuery>,
@@ -116,6 +118,8 @@ fn assemble(
         refresh_session: Arc::new(sqlite::SqliteRefreshSessionAdapter::new(w.pool.clone())) as _,
         processed_events: Arc::new(sqlite::SqliteProcessedEventLedger::new(w.pool.clone())) as _,
         deduplicator: w.deduplicator,
+        moderation_log: w.moderation_log,
+        admin_users: w.admin_users,
         account_purger: Arc::new(sqlite::SqliteAccountPurger::new(
             w.pool.clone(),
             instance.clone(),

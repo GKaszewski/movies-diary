@@ -17,7 +17,7 @@ use application::{
 use crate::support::{TestContextBuilder, register_command};
 
 use async_trait::async_trait;
-use domain::models::{User, UserSummary};
+use domain::models::{ModerationAction, ModerationActionKind, User, UserSummary};
 use domain::ports::UserRepository as UserRepositoryPort;
 use domain::value_objects::Username;
 
@@ -48,8 +48,13 @@ impl UserRepositoryPort for StaleAdminCount {
     ) -> Result<(), DomainError> {
         self.0.update_profile(id, p, ev).await
     }
-    async fn mark_deleted(&self, id: &UserId, ev: &[DomainEvent]) -> Result<(), DomainError> {
-        self.0.mark_deleted(id, ev).await
+    async fn mark_deleted(
+        &self,
+        id: &UserId,
+        ev: &[DomainEvent],
+        moderation: Option<&ModerationAction>,
+    ) -> Result<(), DomainError> {
+        self.0.mark_deleted(id, ev, moderation).await
     }
     async fn find_tombstoned_by_id(&self, id: &UserId) -> Result<Option<User>, DomainError> {
         self.0.find_tombstoned_by_id(id).await
@@ -112,7 +117,7 @@ async fn a_user_deletes_their_own_account_with_the_right_password() {
     let f = fixture();
     let alice = f.user("alice", UserRole::Standard).await;
 
-    request_account_deletion::execute(&f.deps, alice.clone(), alice.clone(), PASSWORD)
+    request_account_deletion::execute(&f.deps, alice.clone(), alice.clone(), PASSWORD, None)
         .await
         .unwrap();
 
@@ -132,9 +137,10 @@ async fn a_wrong_password_is_unauthorized_and_changes_nothing() {
     let f = fixture();
     let alice = f.user("alice", UserRole::Standard).await;
 
-    let err = request_account_deletion::execute(&f.deps, alice.clone(), alice.clone(), "nope")
-        .await
-        .unwrap_err();
+    let err =
+        request_account_deletion::execute(&f.deps, alice.clone(), alice.clone(), "nope", None)
+            .await
+            .unwrap_err();
 
     assert!(
         matches!(err, DomainError::InvalidCredentials(_)),
@@ -150,7 +156,7 @@ async fn a_non_admin_cannot_delete_someone_else() {
     let alice = f.user("alice", UserRole::Standard).await;
     let bob = f.user("bob", UserRole::Standard).await;
 
-    let err = request_account_deletion::execute(&f.deps, alice, bob.clone(), PASSWORD)
+    let err = request_account_deletion::execute(&f.deps, alice, bob.clone(), PASSWORD, None)
         .await
         .unwrap_err();
 
@@ -164,16 +170,17 @@ async fn an_admin_deletes_another_user_with_their_own_password() {
     let admin = f.user("root", UserRole::Admin).await;
     let bob = f.user("bob", UserRole::Standard).await;
 
-    let err = request_account_deletion::execute(&f.deps, admin.clone(), bob.clone(), "bobs-pw")
-        .await
-        .unwrap_err();
+    let err =
+        request_account_deletion::execute(&f.deps, admin.clone(), bob.clone(), "bobs-pw", None)
+            .await
+            .unwrap_err();
     assert!(
         matches!(err, DomainError::InvalidCredentials(_)),
         "got {err:?}"
     );
     assert!(f.is_live(&bob).await);
 
-    request_account_deletion::execute(&f.deps, admin.clone(), bob.clone(), PASSWORD)
+    request_account_deletion::execute(&f.deps, admin.clone(), bob.clone(), PASSWORD, None)
         .await
         .unwrap();
 
@@ -186,9 +193,10 @@ async fn the_last_active_admin_cannot_delete_themselves() {
     let f = fixture();
     let admin = f.user("root", UserRole::Admin).await;
 
-    let err = request_account_deletion::execute(&f.deps, admin.clone(), admin.clone(), PASSWORD)
-        .await
-        .unwrap_err();
+    let err =
+        request_account_deletion::execute(&f.deps, admin.clone(), admin.clone(), PASSWORD, None)
+            .await
+            .unwrap_err();
 
     assert!(matches!(err, DomainError::Conflict(_)), "got {err:?}");
     assert!(f.is_live(&admin).await);
@@ -201,7 +209,7 @@ async fn an_admin_can_delete_themselves_when_another_admin_remains() {
     let first = f.user("root", UserRole::Admin).await;
     let _second = f.user("root2", UserRole::Admin).await;
 
-    request_account_deletion::execute(&f.deps, first.clone(), first.clone(), PASSWORD)
+    request_account_deletion::execute(&f.deps, first.clone(), first.clone(), PASSWORD, None)
         .await
         .unwrap();
 
@@ -213,7 +221,7 @@ async fn an_unknown_target_is_not_found() {
     let f = fixture();
     let admin = f.user("root", UserRole::Admin).await;
 
-    let err = request_account_deletion::execute(&f.deps, admin, UserId::generate(), PASSWORD)
+    let err = request_account_deletion::execute(&f.deps, admin, UserId::generate(), PASSWORD, None)
         .await
         .unwrap_err();
 
@@ -225,11 +233,11 @@ async fn an_already_deleted_target_is_not_found() {
     let f = fixture();
     let admin = f.user("root", UserRole::Admin).await;
     let bob = f.user("bob", UserRole::Standard).await;
-    request_account_deletion::execute(&f.deps, admin.clone(), bob.clone(), PASSWORD)
+    request_account_deletion::execute(&f.deps, admin.clone(), bob.clone(), PASSWORD, None)
         .await
         .unwrap();
 
-    let err = request_account_deletion::execute(&f.deps, admin, bob, PASSWORD)
+    let err = request_account_deletion::execute(&f.deps, admin, bob, PASSWORD, None)
         .await
         .unwrap_err();
 
@@ -245,9 +253,10 @@ async fn a_conflict_from_the_repository_is_propagated() {
         password_hasher: f.deps.password_hasher.clone(),
     };
 
-    let err = request_account_deletion::execute(&deps, admin.clone(), admin.clone(), PASSWORD)
-        .await
-        .unwrap_err();
+    let err =
+        request_account_deletion::execute(&deps, admin.clone(), admin.clone(), PASSWORD, None)
+            .await
+            .unwrap_err();
 
     assert!(matches!(err, DomainError::Conflict(_)), "got {err:?}");
     assert!(f.is_live(&admin).await);
@@ -259,15 +268,16 @@ async fn an_unknown_or_deleted_actor_is_unauthorized() {
     let admin = f.user("root", UserRole::Admin).await;
     let bob = f.user("bob", UserRole::Standard).await;
 
-    let err = request_account_deletion::execute(&f.deps, UserId::generate(), bob.clone(), PASSWORD)
-        .await
-        .unwrap_err();
+    let err =
+        request_account_deletion::execute(&f.deps, UserId::generate(), bob.clone(), PASSWORD, None)
+            .await
+            .unwrap_err();
     assert!(matches!(err, DomainError::Unauthorized(_)), "got {err:?}");
 
-    request_account_deletion::execute(&f.deps, admin.clone(), bob.clone(), PASSWORD)
+    request_account_deletion::execute(&f.deps, admin.clone(), bob.clone(), PASSWORD, None)
         .await
         .unwrap();
-    let err = request_account_deletion::execute(&f.deps, bob.clone(), bob, PASSWORD)
+    let err = request_account_deletion::execute(&f.deps, bob.clone(), bob, PASSWORD, None)
         .await
         .unwrap_err();
     assert!(matches!(err, DomainError::Unauthorized(_)), "got {err:?}");
@@ -279,7 +289,7 @@ async fn a_non_admin_gets_forbidden_before_any_password_check() {
     let alice = f.user("alice", UserRole::Standard).await;
     let bob = f.user("bob", UserRole::Standard).await;
 
-    let err = request_account_deletion::execute(&f.deps, alice, bob, "wrong")
+    let err = request_account_deletion::execute(&f.deps, alice, bob, "wrong", None)
         .await
         .unwrap_err();
 
@@ -293,10 +303,81 @@ async fn the_service_actor_cannot_be_deleted_even_by_an_admin() {
     let other = f.user("second", UserRole::Admin).await;
     let _ = other;
 
-    let err = request_account_deletion::execute(&f.deps, admin, UserId::service_actor(), PASSWORD)
-        .await
-        .unwrap_err();
+    let err =
+        request_account_deletion::execute(&f.deps, admin, UserId::service_actor(), PASSWORD, None)
+            .await
+            .unwrap_err();
 
     assert!(matches!(err, DomainError::Forbidden(_)), "got {err:?}");
     assert!(f.store.recorded_events().is_empty());
+}
+
+#[tokio::test]
+async fn an_admin_deleting_another_user_records_a_moderation_action() {
+    let f = fixture();
+    let admin = f.user("root", UserRole::Admin).await;
+    let bob = f.user("bob", UserRole::Standard).await;
+
+    request_account_deletion::execute(
+        &f.deps,
+        admin.clone(),
+        bob.clone(),
+        PASSWORD,
+        Some("spam account".into()),
+    )
+    .await
+    .unwrap();
+
+    let actions = f.store.moderation_actions();
+    assert_eq!(actions.len(), 1);
+    assert_eq!(actions[0].admin_id(), &admin);
+    assert_eq!(
+        actions[0].kind(),
+        &ModerationActionKind::AccountDeleted {
+            username: Username::new("bob".into()).unwrap(),
+        }
+    );
+    assert_eq!(actions[0].reason().map(|r| r.value()), Some("spam account"));
+}
+
+#[tokio::test]
+async fn deleting_your_own_account_records_no_moderation_action() {
+    let f = fixture();
+    let alice = f.user("alice", UserRole::Standard).await;
+
+    request_account_deletion::execute(
+        &f.deps,
+        alice.clone(),
+        alice.clone(),
+        PASSWORD,
+        Some("bye".into()),
+    )
+    .await
+    .unwrap();
+
+    assert!(!f.is_live(&alice).await);
+    assert!(f.store.moderation_actions().is_empty());
+}
+
+#[tokio::test]
+async fn an_overlong_reason_is_rejected_and_the_account_stays() {
+    let f = fixture();
+    let admin = f.user("root", UserRole::Admin).await;
+    let bob = f.user("bob", UserRole::Standard).await;
+
+    let err = request_account_deletion::execute(
+        &f.deps,
+        admin,
+        bob.clone(),
+        PASSWORD,
+        Some("x".repeat(501)),
+    )
+    .await
+    .unwrap_err();
+
+    assert!(
+        matches!(err, DomainError::ValidationError(_)),
+        "got {err:?}"
+    );
+    assert!(f.is_live(&bob).await);
 }

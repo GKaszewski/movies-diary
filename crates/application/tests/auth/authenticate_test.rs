@@ -65,7 +65,7 @@ async fn a_deleted_users_token_is_rejected() {
         .unwrap()
         .id()
         .clone();
-    store.mark_deleted(&id, &[]).await.unwrap();
+    store.mark_deleted(&id, &[], None).await.unwrap();
     let deps = AuthenticateDeps {
         auth: b.auth_service.clone(),
         user: b.user_repo.clone(),

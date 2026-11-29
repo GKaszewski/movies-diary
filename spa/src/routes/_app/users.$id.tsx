@@ -171,9 +171,10 @@ function UserProfilePage() {
                 confirmLabel={t("deleteUser.confirm")}
                 pending={adminDelete.isPending}
                 error={adminDelete.error}
-                onSubmit={(password) =>
+                withReason
+                onSubmit={(password, reason) =>
                   adminDelete.mutate(
-                    { id, password },
+                    { id, password, reason },
                     {
                       onSuccess: () => {
                         toast.success(t("deleteUser.done"))

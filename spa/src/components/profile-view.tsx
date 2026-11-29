@@ -19,6 +19,7 @@ import { WATCH_MEDIUMS } from "@/lib/watch-mediums"
 import { ReviewDetailSheet } from "@/components/review-detail-sheet"
 import { DiaryCalendar } from "@/components/diary-calendar"
 import type { DiaryEntryDto } from "@/lib/api/common"
+import { AdminReviewMenu } from "@/components/admin-review-menu"
 import { tmdbProfileUrl } from "@/lib/api/client"
 import type { UserProfileResponse } from "@/features/users"
 
@@ -42,6 +43,7 @@ export function ProfileView({
   userId,
   search,
   onSearchChange,
+  isFederated,
   bio,
   handle,
 }: ProfileViewProps) {
@@ -120,13 +122,22 @@ export function ProfileView({
         {(tab) => (
           <>
             {tab === "recent" && (
-              <DiaryTab key="date_desc" sortBy="date_desc" userId={userId} search={search} />
+              <DiaryTab
+                key="date_desc"
+                sortBy="date_desc"
+                userId={userId}
+                authorName={data.display_name ?? data.username}
+                isFederated={!!isFederated}
+                search={search}
+              />
             )}
             {tab === "top_rated" && (
               <DiaryTab
                 key="rating_desc"
                 sortBy="rating_desc"
                 userId={userId}
+                authorName={data.display_name ?? data.username}
+                isFederated={!!isFederated}
                 search={search}
               />
             )}
@@ -148,7 +159,15 @@ function StatCell({ label, value }: { label: string; value: string | number }) {
   )
 }
 
-function DiaryTab({ sortBy, userId, search }: { sortBy: string; userId?: string; search?: string }) {
+type DiaryTabProps = {
+  sortBy: string
+  userId?: string
+  authorName: string
+  isFederated: boolean
+  search?: string
+}
+
+function DiaryTab({ sortBy, userId, authorName, isFederated, search }: DiaryTabProps) {
   const { t } = useTranslation()
   const { data, isPending, hasNextPage, isFetchingNextPage, fetchNextPage } =
     useInfiniteDiary({ sort_by: sortBy, user_id: userId })
@@ -173,15 +192,28 @@ function DiaryTab({ sortBy, userId, search }: { sortBy: string; userId?: string;
         isFetching={isFetchingNextPage}
         onLoadMore={loadMore}
         renderItem={(e) => (
-          <MovieCard
-            movie={e.movie}
-            rating={e.review.rating}
-            comment={e.review.comment}
-            subtitle={<><TimeAgo date={e.review.watched_at} /></>}
-            variant="compact"
-            spoilers={e.review.spoilers}
-            onShowDetail={e.review.comment ? () => setDetailEntry(e) : undefined}
-          />
+          <div className="flex items-center gap-1">
+            <div className="min-w-0 flex-1">
+              <MovieCard
+                movie={e.movie}
+                rating={e.review.rating}
+                comment={e.review.comment}
+                subtitle={<><TimeAgo date={e.review.watched_at} /></>}
+                variant="compact"
+                spoilers={e.review.spoilers}
+                onShowDetail={e.review.comment ? () => setDetailEntry(e) : undefined}
+              />
+            </div>
+            {userId && (
+              <AdminReviewMenu
+                reviewId={e.review.id}
+                authorId={userId}
+                authorName={authorName}
+                movieTitle={e.movie.title}
+                isFederated={isFederated}
+              />
+            )}
+          </div>
         )}
       />
       {detailEntry && (

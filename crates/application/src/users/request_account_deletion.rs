@@ -1,4 +1,8 @@
-use domain::{errors::DomainError, models::UserRole, value_objects::UserId};
+use domain::{
+    errors::DomainError,
+    models::{ModerationAction, ModerationActionKind, UserRole},
+    value_objects::{ModerationReason, UserId},
+};
 
 use crate::users::deps::RequestAccountDeletionDeps;
 
@@ -7,6 +11,7 @@ pub async fn execute(
     actor: UserId,
     target: UserId,
     password: &str,
+    reason: Option<String>,
 ) -> Result<(), DomainError> {
     if target.is_service_actor() {
         return Err(DomainError::Forbidden(
@@ -21,6 +26,7 @@ pub async fn execute(
         .ok_or_else(|| DomainError::Unauthorized("account is not active".into()))?;
 
     let is_self = actor == target;
+    let reason = ModerationReason::new(reason)?;
     if !is_self && !matches!(actor_user.role(), UserRole::Admin) {
         return Err(DomainError::Forbidden(
             "only an admin can delete another account".into(),
@@ -36,7 +42,7 @@ pub async fn execute(
     }
 
     let target_user = if is_self {
-        actor_user
+        actor_user.clone()
     } else {
         deps.user
             .find_by_id(&target)
@@ -51,12 +57,25 @@ pub async fn execute(
         ));
     }
 
+    let moderation = if is_self {
+        None
+    } else {
+        Some(ModerationAction::taken_by(
+            &actor_user,
+            ModerationActionKind::AccountDeleted {
+                username: target_user.username().clone(),
+            },
+            reason,
+        )?)
+    };
+
     deps.user
         .mark_deleted(
             &target,
             &[domain::events::DomainEvent::UserDeleted {
                 user_id: target.clone(),
             }],
+            moderation.as_ref(),
         )
         .await
 }

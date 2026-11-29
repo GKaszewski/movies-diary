@@ -41,6 +41,7 @@ impl ReviewRepository for RefusingReviewRepository {
         _: &MovieId,
         _: &[DomainEvent],
         _: &[DomainEvent],
+        _: Option<&crate::models::ModerationAction>,
     ) -> Result<(), DomainError> {
         Err(refused())
     }

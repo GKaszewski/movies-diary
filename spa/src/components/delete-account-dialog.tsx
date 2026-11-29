@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { ModerationReasonField } from "@/components/moderation-reason-field"
 import { ApiError } from "@/lib/api/client"
 
 function deletionErrorKey(err: unknown): string {
@@ -19,6 +20,8 @@ function deletionErrorKey(err: unknown): string {
         return "deleteUser.errors.wrongPassword"
       case 403:
         return "deleteUser.errors.forbidden"
+      case 400:
+        return "moderation.errors.reasonTooLong"
       case 404:
         return "deleteUser.errors.notFound"
       case 409:
@@ -37,7 +40,9 @@ type Props = {
   confirmLabel: string
   pending: boolean
   error: unknown
-  onSubmit: (password: string) => void
+  /** Ask for a Moderation Log reason: set when an Admin deletes someone else. */
+  withReason?: boolean
+  onSubmit: (password: string, reason: string) => void
 }
 
 export function DeleteAccountDialog({
@@ -49,13 +54,18 @@ export function DeleteAccountDialog({
   confirmLabel,
   pending,
   error,
+  withReason = false,
   onSubmit,
 }: Props) {
   const { t } = useTranslation()
   const [password, setPassword] = useState("")
+  const [reason, setReason] = useState("")
 
   const handleOpenChange = (next: boolean) => {
-    if (!next) setPassword("")
+    if (!next) {
+      setPassword("")
+      setReason("")
+    }
     onOpenChange(next)
   }
 
@@ -66,13 +76,21 @@ export function DeleteAccountDialog({
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault()
-            if (password) onSubmit(password)
+            if (password) onSubmit(password, reason)
           }}
         >
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
+          {withReason && (
+            <ModerationReasonField
+              id="delete-reason"
+              value={reason}
+              onChange={setReason}
+              disabled={pending}
+            />
+          )}
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-muted-foreground" htmlFor="delete-password">
               {passwordLabel}

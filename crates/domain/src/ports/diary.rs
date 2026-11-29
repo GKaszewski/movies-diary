@@ -4,8 +4,8 @@ use crate::{
     errors::DomainError,
     events::DomainEvent,
     models::{
-        DiaryEntry, DiaryFilter, ExportFormat, FeedEntry, FeedSortBy, FollowingFilter, MovieStats,
-        Review, ReviewHistory, UserStats, UserTrends,
+        DiaryEntry, DiaryFilter, ExportFormat, FeedEntry, FeedSortBy, FollowingFilter,
+        ModerationAction, MovieStats, Review, ReviewHistory, UserStats, UserTrends,
         collections::{PageParams, Paginated},
     },
     value_objects::{MovieId, ReviewId, UserId},
@@ -57,6 +57,7 @@ pub trait ReviewRepository: Send + Sync {
         movie_id: &MovieId,
         review_events: &[DomainEvent],
         orphan_events: &[DomainEvent],
+        moderation: Option<&ModerationAction>,
     ) -> Result<(), DomainError>;
     async fn get_all_reviews_for_user(&self, user_id: &UserId) -> Result<Vec<Review>, DomainError>;
 }

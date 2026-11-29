@@ -2,6 +2,7 @@ mod activity;
 mod actor;
 mod blocklist;
 mod follow;
+mod instance_blocklist;
 mod review;
 
 use k_ap::{FollowerStatus, RemoteActor};
@@ -91,4 +92,11 @@ pub fn wire(
         follow_command: std::sync::Arc::clone(&social) as _,
         follow_query: social as _,
     }
+}
+
+/// The instance blocklist as Admins change it, over the same pool as `wire`.
+pub fn instance_blocklist(
+    pool: SqlitePool,
+) -> std::sync::Arc<dyn domain::ports::InstanceBlocklistPort> {
+    std::sync::Arc::new(SqliteFederationRepository::new(pool))
 }

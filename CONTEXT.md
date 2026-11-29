@@ -24,6 +24,18 @@ _Avoid_: Account removal, deactivation
 The data-free users row (plus signing keypair) an Account deletion leaves behind so queued fediverse `Delete` deliveries can still be signed; removed after a retention period.
 _Avoid_: Soft delete
 
+**Admin**:
+A local user who moderates the instance: removes any local user's Reviews or accounts, and blocks remote domains. Removal is always permanent; there is no suspension.
+_Avoid_: Moderator, superuser
+
+**Moderation Action**:
+An Admin's removal of another user's Review or account, or blocking or unblocking of a remote domain, recorded with who acted, when, the target, and an optional reason.
+_Avoid_: Audit entry, admin action
+
+**Moderation Log**:
+The append-only record of every Moderation Action, readable by all Admins; it outlives the accounts it names.
+_Avoid_: Audit log, admin log
+
 **Retired Username**:
 A username of a deleted account, refused for every future registration.
 _Avoid_: Reserved username, banned username

@@ -19,9 +19,11 @@ type ReviewCardProps = {
   actorUrl?: string
   onEdit?: () => void
   onShowDetail?: () => void
+  /** Moderation actions for someone else's Review, e.g. `AdminReviewMenu`. */
+  moderation?: React.ReactNode
 }
 
-export function ReviewCard({ movie, review, userName, userId, isFederated, actorUrl, onEdit, onShowDetail }: ReviewCardProps) {
+export function ReviewCard({ movie, review, userName, userId, isFederated, actorUrl, onEdit, onShowDetail, moderation }: ReviewCardProps) {
   const veil = !!review.spoilers
   const showDetail = veil ? undefined : onShowDetail
   const card = (
@@ -58,6 +60,7 @@ export function ReviewCard({ movie, review, userName, userId, isFederated, actor
                 <Pencil className="size-3.5" />
               </Button>
             )}
+            {moderation}
           </div>
           <div className="flex items-center gap-1.5">
             <StarDisplay rating={review.rating} />

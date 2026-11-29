@@ -7,9 +7,10 @@ use domain::{
     models::GeneratedToken,
     ports::{AuthService, PersonQuery, SearchPort, UserRepository},
     testing::{
-        PanicAuthService, PanicDiaryExporter, PanicDiaryQuery, PanicDocumentParser,
-        PanicEventPublisher, PanicGoalCommand, PanicGoalQuery, PanicImportProfileRepository,
-        PanicImportSessionRepository, PanicInsightsQuery, PanicMetadataClient, PanicMovieCommand,
+        PanicAdminUserQuery, PanicAuthService, PanicDiaryExporter, PanicDiaryQuery,
+        PanicDocumentParser, PanicEventPublisher, PanicGoalCommand, PanicGoalQuery,
+        PanicImportProfileRepository, PanicImportSessionRepository, PanicInsightsQuery,
+        PanicInstanceBlocklist, PanicMetadataClient, PanicModerationLogQuery, PanicMovieCommand,
         PanicMovieProfileRepository, PanicMovieQuery, PanicObjectStorage, PanicPasswordHasher,
         PanicPersonCommand, PanicPersonQuery, PanicPosterFetcher, PanicProfileFieldsRepo,
         PanicRefreshSessionRepository, PanicRemoteGoalRepository, PanicRemoteWatchlistRepository,
@@ -71,6 +72,9 @@ pub fn test_repositories() -> Repositories {
         remote_goal: Arc::new(PanicRemoteGoalRepository) as _,
         refresh_session: Arc::new(PanicRefreshSessionRepository) as _,
         federated_profile: None,
+        moderation_log: Arc::new(PanicModerationLogQuery) as _,
+        admin_users: Arc::new(PanicAdminUserQuery) as _,
+        instance_blocklist: Arc::new(PanicInstanceBlocklist) as _,
     }
 }
 
@@ -122,8 +126,6 @@ pub fn build_test_state_from(
             instance,
             #[cfg(feature = "federation")]
             ap_document: Arc::new(domain::ports::noop::NoopApDocument),
-            #[cfg(feature = "federation")]
-            ap_blocklist: Arc::new(domain::ports::noop::NoopInstanceBlocklist),
         },
         rss_renderer: Arc::new(PanicRssFeedRenderer),
     }
@@ -224,6 +226,7 @@ impl UserRepository for ErroringUserRepo {
         &self,
         _: &UserId,
         _: &[domain::events::DomainEvent],
+        _: Option<&domain::models::ModerationAction>,
     ) -> Result<(), DomainError> {
         panic!()
     }

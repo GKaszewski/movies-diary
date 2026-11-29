@@ -1,8 +1,17 @@
 use crate::extractors::AdminApiUser;
-use crate::extractors::{Body, PathId};
+use crate::extractors::{Body, Params, PathId};
 use crate::{errors::ApiError, extractors::AuthenticatedUser, state::AppState};
 use api_types::ActorUrlRequest;
-use api_types::{AddBlockedDomainRequest, BlockedActorResponse, BlockedDomainResponse};
+use api_types::{
+    AddBlockedDomainRequest, BlockedActorResponse, BlockedDomainResponse, ModerationReasonParams,
+};
+use application::admin::{
+    block_domain,
+    commands::{BlockDomainCommand, UnblockDomainCommand},
+    list_blocked_domains,
+    queries::ListBlockedDomainsQuery,
+    unblock_domain,
+};
 use axum::{Json, extract::State, http::StatusCode, response::IntoResponse};
 use domain::value_objects::{InstanceIdentity, SocialActor};
 
@@ -29,9 +38,15 @@ fn social_actor_to_blocked_dto(
 )]
 pub async fn get_blocked_domains_admin(
     State(state): State<AppState>,
-    _admin: AdminApiUser,
+    AdminApiUser(admin_id): AdminApiUser,
 ) -> Result<Json<Vec<BlockedDomainResponse>>, ApiError> {
-    let domains = state.app_ctx.ap_blocklist.get_blocked_domains().await?;
+    let domains = list_blocked_domains::execute(
+        &state.app_ctx.deps.admin.domain_blocklist,
+        ListBlockedDomainsQuery {
+            admin_id: admin_id.value(),
+        },
+    )
+    .await?;
     Ok(Json(
         domains
             .into_iter()
@@ -49,6 +64,7 @@ pub async fn get_blocked_domains_admin(
     request_body = AddBlockedDomainRequest,
     responses(
         (status = 201, description = "Domain blocked"),
+        (status = 400, description = "Not a domain name, or reason too long", body = api_types::ErrorResponse),
         (status = 401, description = "Unauthorized", body = api_types::ErrorResponse),
         (status = 403, description = "Forbidden - admin only", body = api_types::ErrorResponse),
     ),
@@ -56,22 +72,27 @@ pub async fn get_blocked_domains_admin(
 )]
 pub async fn add_blocked_domain_admin(
     State(state): State<AppState>,
-    _admin: AdminApiUser,
+    AdminApiUser(admin_id): AdminApiUser,
     Body(body): Body<AddBlockedDomainRequest>,
 ) -> Result<impl IntoResponse, ApiError> {
-    state
-        .app_ctx
-        .ap_blocklist
-        .add_blocked_domain(&body.domain, body.reason.as_deref())
-        .await?;
+    block_domain::execute(
+        &state.app_ctx.deps.admin.domain_blocklist,
+        BlockDomainCommand {
+            admin_id: admin_id.value(),
+            domain: body.domain,
+            reason: body.reason,
+        },
+    )
+    .await?;
     Ok(StatusCode::CREATED)
 }
 
 #[utoipa::path(
     delete, path = "/api/v1/admin/blocked-domains/{domain}",
-    params(("domain" = String, Path, description = "Domain to unblock")),
+    params(("domain" = String, Path, description = "Domain to unblock"), ModerationReasonParams),
     responses(
         (status = 204, description = "Domain unblocked"),
+        (status = 400, description = "Not a domain name, or reason too long", body = api_types::ErrorResponse),
         (status = 401, description = "Unauthorized", body = api_types::ErrorResponse),
         (status = 403, description = "Forbidden - admin only", body = api_types::ErrorResponse),
     ),
@@ -79,14 +100,19 @@ pub async fn add_blocked_domain_admin(
 )]
 pub async fn remove_blocked_domain_admin(
     State(state): State<AppState>,
-    _admin: AdminApiUser,
+    AdminApiUser(admin_id): AdminApiUser,
     PathId(domain): PathId<String>,
+    Params(params): Params<ModerationReasonParams>,
 ) -> Result<impl IntoResponse, ApiError> {
-    state
-        .app_ctx
-        .ap_blocklist
-        .remove_blocked_domain(&domain)
-        .await?;
+    unblock_domain::execute(
+        &state.app_ctx.deps.admin.domain_blocklist,
+        UnblockDomainCommand {
+            admin_id: admin_id.value(),
+            domain,
+            reason: params.reason,
+        },
+    )
+    .await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

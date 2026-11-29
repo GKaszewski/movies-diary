@@ -1,3 +1,4 @@
+pub mod admin;
 pub mod auth;
 pub mod diary;
 pub mod goals;
@@ -44,6 +45,11 @@ pub fn router() -> Router<AppState> {
         .route("/auth/logout", routing::post(auth::api_logout))
         .route("/diary/export", routing::get(diary::export_diary))
         .route("/activity-feed", routing::get(diary::get_activity_feed))
+        .route("/admin/users", routing::get(admin::list_admin_users))
+        .route(
+            "/admin/moderation-log",
+            routing::get(admin::get_moderation_log),
+        )
         .route("/users", routing::get(users::list_users))
         .route("/users/me", routing::delete(users::delete_me))
         .route(

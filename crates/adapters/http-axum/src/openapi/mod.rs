@@ -1,3 +1,4 @@
+mod admin;
 mod auth;
 mod diary;
 mod goals;
@@ -44,6 +45,7 @@ pub fn spec() -> utoipa::openapi::OpenApi {
         .version("1.0.0")
         .description(Some("REST API for Movies Diary. Authenticate with `POST /api/v1/auth/login` to get a Bearer token."))
         .build();
+    api.merge(admin::AdminDoc::openapi());
     api.merge(diary::DiaryDoc::openapi());
     api.merge(movies::MoviesDoc::openapi());
     api.merge(users::UsersDoc::openapi());

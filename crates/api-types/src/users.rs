@@ -158,6 +158,9 @@ pub struct UpdateProfileFieldsRequest {
 #[derive(Debug, Clone, Deserialize, utoipa::ToSchema)]
 pub struct DeleteAccountRequest {
     pub password: String,
+    /// Recorded in the Moderation Log when an Admin deletes someone else's account.
+    #[serde(default)]
+    pub reason: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]

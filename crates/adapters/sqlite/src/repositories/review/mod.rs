@@ -120,6 +120,7 @@ impl ReviewRepository for SqliteReviewRepository {
         movie_id: &MovieId,
         review_events: &[DomainEvent],
         orphan_events: &[DomainEvent],
+        moderation: Option<&domain::models::ModerationAction>,
     ) -> Result<(), DomainError> {
         let id = review_id.value().to_string();
         let movie = movie_id.value().to_string();
@@ -145,6 +146,9 @@ impl ReviewRepository for SqliteReviewRepository {
         .map_err(crate::shared::map_sqlx_error)?;
         if orphaned.rows_affected() > 0 {
             enqueue_events(&mut tx, orphan_events).await?;
+        }
+        if let Some(action) = moderation {
+            crate::repositories::record_moderation_action(&mut tx, action).await?;
         }
         tx.commit().await.map_err(crate::shared::map_sqlx_error)
     }

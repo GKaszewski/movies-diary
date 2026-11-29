@@ -27,6 +27,7 @@ async fn the_worker_purges_a_deleted_account_and_frees_its_email() {
             &[DomainEvent::UserDeleted {
                 user_id: id.clone(),
             }],
+            None,
         )
         .await
         .unwrap();
@@ -82,6 +83,7 @@ async fn followers_are_told_before_the_purge_and_the_keypair_survives_it() {
             &[DomainEvent::UserDeleted {
                 user_id: id.clone(),
             }],
+            None,
         )
         .await
         .unwrap();

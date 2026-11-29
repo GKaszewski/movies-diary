@@ -5,6 +5,13 @@ use crate::{
     extractors::RequiredCookieUser, html::csrf::CsrfToken, html::render::render_page,
     state::AppState,
 };
+use application::admin::{
+    block_domain,
+    commands::{BlockDomainCommand, UnblockDomainCommand},
+    list_blocked_domains,
+    queries::ListBlockedDomainsQuery,
+    unblock_domain,
+};
 use axum::{
     Form,
     extract::{Extension, State},
@@ -17,10 +24,17 @@ pub async fn get_blocked_domains_page(
     State(state): State<AppState>,
     Extension(csrf): Extension<CsrfToken>,
 ) -> impl IntoResponse {
-    let mut ctx = build_page_context(&state, Some(user_id), csrf.0).await;
+    let mut ctx = build_page_context(&state, Some(user_id.clone()), csrf.0).await;
     ctx.page_title = "Blocked Domains — Movies Diary".to_string();
     ctx.canonical_url = format!("{}/admin/blocked-domains", state.app_ctx.config.base_url);
-    match state.app_ctx.ap_blocklist.get_blocked_domains().await {
+    let listed = list_blocked_domains::execute(
+        &state.app_ctx.deps.admin.domain_blocklist,
+        ListBlockedDomainsQuery {
+            admin_id: user_id.value(),
+        },
+    )
+    .await;
+    match listed {
         Ok(domains) => {
             let entries: Vec<crate::html::templates::BlockedDomainEntry> = domains
                 .into_iter()
@@ -48,7 +62,7 @@ pub async fn get_blocked_domains_page(
 }
 
 pub async fn post_blocked_domain(
-    crate::extractors::AdminUser(_): crate::extractors::AdminUser,
+    crate::extractors::AdminUser(admin_id): crate::extractors::AdminUser,
     State(state): State<AppState>,
     Extension(csrf): Extension<CsrfToken>,
     Form(form): Form<BlockDomainForm>,
@@ -56,13 +70,16 @@ pub async fn post_blocked_domain(
     if crate::html::csrf::mismatch(&csrf, &form.csrf_token) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let reason = form.reason.as_deref().filter(|s| !s.trim().is_empty());
-    match state
-        .app_ctx
-        .ap_blocklist
-        .add_blocked_domain(&form.domain, reason)
-        .await
-    {
+    let blocked = block_domain::execute(
+        &state.app_ctx.deps.admin.domain_blocklist,
+        BlockDomainCommand {
+            admin_id: admin_id.value(),
+            domain: form.domain,
+            reason: form.reason,
+        },
+    )
+    .await;
+    match blocked {
         Ok(()) => Redirect::to("/admin/blocked-domains").into_response(),
         Err(e) => {
             tracing::error!("add_blocked_domain error: {:?}", e);
@@ -72,7 +89,7 @@ pub async fn post_blocked_domain(
 }
 
 pub async fn post_remove_blocked_domain(
-    crate::extractors::AdminUser(_): crate::extractors::AdminUser,
+    crate::extractors::AdminUser(admin_id): crate::extractors::AdminUser,
     State(state): State<AppState>,
     Extension(csrf): Extension<CsrfToken>,
     Form(form): Form<RemoveDomainForm>,
@@ -80,12 +97,16 @@ pub async fn post_remove_blocked_domain(
     if crate::html::csrf::mismatch(&csrf, &form.csrf_token) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    match state
-        .app_ctx
-        .ap_blocklist
-        .remove_blocked_domain(&form.domain)
-        .await
-    {
+    let unblocked = unblock_domain::execute(
+        &state.app_ctx.deps.admin.domain_blocklist,
+        UnblockDomainCommand {
+            admin_id: admin_id.value(),
+            domain: form.domain,
+            reason: None,
+        },
+    )
+    .await;
+    match unblocked {
         Ok(()) => Redirect::to("/admin/blocked-domains").into_response(),
         Err(e) => {
             tracing::error!("remove_blocked_domain error: {:?}", e);

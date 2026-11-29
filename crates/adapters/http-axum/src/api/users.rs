@@ -162,13 +162,14 @@ async fn delete_account(
     state: &AppState,
     actor: UserId,
     target: UserId,
-    password: &str,
+    request: DeleteAccountRequest,
 ) -> Result<StatusCode, ApiError> {
     request_account_deletion::execute(
         &state.app_ctx.deps.users.request_account_deletion,
         actor,
         target,
-        password,
+        &request.password,
+        request.reason,
     )
     .await?;
     Ok(StatusCode::NO_CONTENT)
@@ -190,7 +191,7 @@ pub async fn delete_me(
     AuthenticatedUser(user_id): AuthenticatedUser,
     Body(req): Body<DeleteAccountRequest>,
 ) -> Result<StatusCode, ApiError> {
-    delete_account(&state, user_id.clone(), user_id, &req.password).await
+    delete_account(&state, user_id.clone(), user_id, req).await
 }
 
 #[utoipa::path(
@@ -213,5 +214,5 @@ pub async fn delete_user(
     PathId(target): PathId<uuid::Uuid>,
     Body(req): Body<DeleteAccountRequest>,
 ) -> Result<StatusCode, ApiError> {
-    delete_account(&state, actor, UserId::from_uuid(target), &req.password).await
+    delete_account(&state, actor, UserId::from_uuid(target), req).await
 }

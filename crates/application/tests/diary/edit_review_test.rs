@@ -112,6 +112,7 @@ impl ReviewRepository for WriteRefusingReviews {
         _: &domain::value_objects::MovieId,
         _: &[domain::events::DomainEvent],
         _: &[domain::events::DomainEvent],
+        _: Option<&domain::models::ModerationAction>,
     ) -> Result<(), domain::errors::DomainError> {
         Err(domain::errors::DomainError::InfrastructureError(
             "refused".into(),
