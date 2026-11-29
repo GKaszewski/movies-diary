@@ -33,13 +33,14 @@ Mobile-first single page application for Movies Diary, served at `/app/`.
 | `/settings/import` | CSV/JSON/XLSX import wizard |
 | `/settings/webhooks` | Jellyfin/Plex webhook tokens |
 | `/settings/wrapup` | Generate/manage year wrap-ups |
-| `/settings/blocked` | Blocked users and domains (admin) |
+| `/settings/blocked` | Blocked users |
+| `/admin` | Users, blocked domains, moderation log (admins) |
 
 ## Development
 
 ```bash
-npm install
-npm run dev
+bun install
+bun run dev
 ```
 
 The SPA expects the backend API at the URL defined by `VITE_API_URL` (defaults to empty string = same origin).

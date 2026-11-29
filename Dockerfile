@@ -1,10 +1,11 @@
 # ----- spa -----
-FROM node:22-slim AS spa-builder
+# bun.lock is the SPA's only lockfile; --frozen-lockfile fails the build if it drifts from package.json.
+FROM oven/bun:1.4.3-slim AS spa-builder
 WORKDIR /spa
-COPY spa/package.json spa/package-lock.json ./
-RUN npm ci
+COPY spa/package.json spa/bun.lock ./
+RUN bun install --frozen-lockfile
 COPY spa/ .
-RUN npm run build
+RUN bun run build
 
 # ----- chef base -----
 FROM rust:slim-bookworm AS chef
