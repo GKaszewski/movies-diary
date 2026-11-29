@@ -311,10 +311,17 @@ pub async fn post_confirm_watch_events(
             .collect(),
     };
 
-    let confirmed =
+    let outcome =
         confirm_watch_events::execute(&state.app_ctx.deps.integrations.confirm_watch_events, cmd)
             .await?;
-    Ok(Json(ConfirmWatchResponse { confirmed }))
+    Ok(Json(ConfirmWatchResponse {
+        confirmed: outcome.confirmed,
+        watchlist_fulfilled: outcome
+            .watchlist_fulfilled
+            .iter()
+            .map(|title| title.value().to_string())
+            .collect(),
+    }))
 }
 
 #[utoipa::path(

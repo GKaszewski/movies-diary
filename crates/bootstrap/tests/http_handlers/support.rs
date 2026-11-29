@@ -31,7 +31,7 @@ impl application::ports::ReviewLogger for PanicReviewLogger {
     async fn log_review(
         &self,
         _: application::diary::commands::LogReviewCommand,
-    ) -> Result<(), DomainError> {
+    ) -> Result<application::diary::logged_review::LoggedReview, DomainError> {
         panic!()
     }
 }

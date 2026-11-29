@@ -30,8 +30,15 @@ pub struct NoopReviewLogger;
 
 #[async_trait]
 impl ReviewLogger for NoopReviewLogger {
-    async fn log_review(&self, _cmd: LogReviewCommand) -> Result<(), DomainError> {
-        Ok(())
+    async fn log_review(
+        &self,
+        _cmd: LogReviewCommand,
+    ) -> Result<application::diary::logged_review::LoggedReview, DomainError> {
+        Ok(application::diary::logged_review::LoggedReview {
+            review_id: domain::value_objects::ReviewId::generate(),
+            movie_title: domain::value_objects::MovieTitle::new("Noop".into()).unwrap(),
+            watchlist_fulfilled: false,
+        })
     }
 }
 

@@ -48,6 +48,8 @@ pub struct ConfirmWatchEntry {
 #[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
 pub struct ConfirmWatchResponse {
     pub confirmed: u32,
+    /// Titles of the confirmed movies that were on the watchlist and are now off it.
+    pub watchlist_fulfilled: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, utoipa::ToSchema)]

@@ -62,7 +62,8 @@ pub async fn execute(
                     let permit = Arc::clone(&semaphore).acquire_owned().await.unwrap();
                     let logger = deps.review_logger.clone();
                     tasks.spawn(async move {
-                        let result = logger.log_review(log_cmd).await;
+                        // Imports never celebrate, so what the log did is not needed.
+                        let result = logger.log_review(log_cmd).await.map(drop);
                         drop(permit);
                         (idx, result)
                     });

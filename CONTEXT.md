@@ -12,6 +12,10 @@ _Avoid_: Diary entry, post
 A Review together with the Movie it is about, as it appears in a diary or a feed.
 _Avoid_: Review (that is the record itself)
 
+**Watchlist Fulfilment**:
+Logging a Review of a movie that was on the author's Watchlist, which takes it off the Watchlist.
+_Avoid_: Watchlist completion, crossing off
+
 **Spoiler Flag**:
 An author-set marker on a Review stating that its entire comment reveals plot details.
 _Avoid_: Spoiler warning, spoiler tag, spoiler markup

@@ -199,7 +199,10 @@
     "deleteAccountPassword": "Enter your password to confirm",
     "deleteAccountConfirm": "Delete my account",
     "adminPanel": "Admin",
-    "adminPanelDesc": "Users, domains, moderation log"
+    "adminPanelDesc": "Users, domains, moderation log",
+    "effects": "Effects",
+    "celebrationSound": "Celebration sound",
+    "celebrationSoundDesc": "Play a chime when a review crosses a movie off your watchlist (this device only)"
   },
   "deleteUser": {
     "action": "Delete user",
@@ -512,5 +515,9 @@
         "domain_unblocked": "Domain unblocked"
       }
     }
+  },
+  "celebration": {
+    "crossedOffOne": "Crossed {{title}} off your watchlist 🎉",
+    "crossedOffMany": "Crossed {{count}} movies off your watchlist 🎉"
   }
 }

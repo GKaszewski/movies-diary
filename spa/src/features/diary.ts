@@ -8,6 +8,7 @@ import {
 import type { DiaryEntryDto, Paginated } from "@/lib/api/common"
 import { diaryEntryDtoSchema, movieDtoSchema, paginatedSchema, reviewDtoSchema } from "@/lib/api/common"
 import { del, get, patch, post } from "@/lib/api/client"
+import { watchlistKeys } from "@/features/watchlist"
 
 const PAGE_SIZE = 20
 
@@ -74,8 +75,14 @@ function getDiary(params?: DiaryQueryParams) {
   return get<DiaryResponse>("/diary", params)
 }
 
+export const logReviewResponseSchema = z.object({
+  review_id: z.string().uuid(),
+  watchlist_fulfilled: z.boolean(),
+})
+export type LogReviewResponse = z.infer<typeof logReviewResponseSchema>
+
 export function logReview(data: LogReviewRequest) {
-  return post("/reviews", data)
+  return post<LogReviewResponse>("/reviews", data)
 }
 
 export function editReview(id: string, data: EditReviewRequest) {
@@ -148,9 +155,10 @@ export function useLogReview() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (data: LogReviewRequest) => logReview(data),
-    onSuccess: () => {
+    onSuccess: (logged) => {
       qc.invalidateQueries({ queryKey: diaryKeys.all })
       qc.invalidateQueries({ queryKey: ["activity-feed"] })
+      if (logged.watchlist_fulfilled) qc.invalidateQueries({ queryKey: watchlistKeys.all })
     },
   })
 }

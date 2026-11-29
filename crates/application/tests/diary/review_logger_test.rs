@@ -7,7 +7,7 @@ use domain::{
     errors::DomainError,
     models::WatchlistEntry,
     models::{MetadataSearchCriteria, Movie},
-    ports::{MetadataClient, MovieCommand, WatchlistRepository},
+    ports::{MetadataClient, MovieCommand, ReviewRepository, WatchlistRepository},
     testing::{FakeMetadataClient, InMemoryStore},
     value_objects::{ExternalMetadataId, MovieId, PosterUrl, UserId},
 };
@@ -73,8 +73,13 @@ async fn removes_from_watchlist_on_review() {
         ..log_review_command(uid, movie_id)
     };
 
-    logger.log_review(cmd).await.unwrap();
+    let logged = logger.log_review(cmd).await.unwrap();
 
+    assert!(
+        logged.watchlist_fulfilled,
+        "the review fulfils the watchlist entry"
+    );
+    assert_eq!(logged.movie_title.value(), "Watchlisted Film");
     assert_eq!(watchlist.watchlist_count(), 0);
     assert!(
         movies
@@ -101,10 +106,18 @@ async fn logs_review_with_existing_movie_by_id() {
         ..log_review_command(Uuid::new_v4(), movie_uuid)
     };
 
-    logger.log_review(cmd).await.unwrap();
+    let logged = logger.log_review(cmd).await.unwrap();
 
+    assert!(!logged.watchlist_fulfilled, "nothing was on the watchlist");
     assert_eq!(movies.movie_count(), 1);
     assert_eq!(reviews.review_count(), 1);
+    assert!(
+        reviews
+            .get_review_by_id(&logged.review_id)
+            .await
+            .unwrap()
+            .is_some()
+    );
 }
 
 #[tokio::test]

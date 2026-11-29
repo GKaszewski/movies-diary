@@ -9,7 +9,7 @@ use domain::{
     value_objects::{Comment, Rating, UserId},
 };
 
-use crate::diary::commands::LogReviewCommand;
+use crate::diary::{commands::LogReviewCommand, logged_review::LoggedReview};
 use crate::movies::resolve::resolve_and_persist_movie;
 use crate::ports::ReviewLogger;
 
@@ -41,7 +41,7 @@ impl DefaultReviewLogger {
 
 #[async_trait]
 impl ReviewLogger for DefaultReviewLogger {
-    async fn log_review(&self, cmd: LogReviewCommand) -> Result<(), DomainError> {
+    async fn log_review(&self, cmd: LogReviewCommand) -> Result<LoggedReview, DomainError> {
         let rating = Rating::new(cmd.rating)?;
         let user_id = UserId::from_uuid(cmd.user_id);
         let comment = cmd.comment.clone().map(Comment::new).transpose()?;
@@ -86,7 +86,8 @@ impl ReviewLogger for DefaultReviewLogger {
         events.push(review_event);
         self.review_repo.save_review(&review, &events).await?;
 
-        self.watchlist_repo
+        let watchlist_fulfilled = self
+            .watchlist_repo
             .remove_if_present(
                 review.user_id(),
                 review.movie_id(),
@@ -97,6 +98,10 @@ impl ReviewLogger for DefaultReviewLogger {
             )
             .await?;
 
-        Ok(())
+        Ok(LoggedReview {
+            review_id: review.id().clone(),
+            movie_title: movie.title().clone(),
+            watchlist_fulfilled,
+        })
     }
 }

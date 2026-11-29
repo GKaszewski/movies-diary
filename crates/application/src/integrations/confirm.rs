@@ -1,7 +1,7 @@
 use domain::{
     errors::DomainError,
     models::WatchEventStatus,
-    value_objects::{UserId, WatchEventId},
+    value_objects::{MovieTitle, UserId, WatchEventId},
 };
 
 use crate::{
@@ -9,12 +9,20 @@ use crate::{
     integrations::{commands::ConfirmWatchEventsCommand, deps::ConfirmWatchEventsDeps},
 };
 
+/// The outcome of confirming watch events: how many became Reviews, and the movies
+/// among them that were Watchlist Fulfilments.
+#[derive(Debug, Default)]
+pub struct ConfirmedWatchEvents {
+    pub confirmed: u32,
+    pub watchlist_fulfilled: Vec<MovieTitle>,
+}
+
 pub async fn execute(
     deps: &ConfirmWatchEventsDeps,
     cmd: ConfirmWatchEventsCommand,
-) -> Result<u32, DomainError> {
+) -> Result<ConfirmedWatchEvents, DomainError> {
     let user_id = UserId::from_uuid(cmd.user_id);
-    let mut confirmed = 0u32;
+    let mut outcome = ConfirmedWatchEvents::default();
 
     for c in cmd.confirmations {
         let event_id = WatchEventId::from_uuid(c.watch_event_id);
@@ -56,14 +64,17 @@ pub async fn execute(
             spoilers: false,
         };
 
-        deps.review_logger.log_review(review_cmd).await?;
+        let logged = deps.review_logger.log_review(review_cmd).await?;
+        if logged.watchlist_fulfilled {
+            outcome.watchlist_fulfilled.push(logged.movie_title);
+        }
 
         deps.watch_event_command
             .update_status(&event_id, WatchEventStatus::Confirmed)
             .await?;
 
-        confirmed += 1;
+        outcome.confirmed += 1;
     }
 
-    Ok(confirmed)
+    Ok(outcome)
 }

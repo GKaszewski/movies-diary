@@ -51,7 +51,7 @@ async fn confirms_watch_event_via_review_logger() {
     .await
     .unwrap();
 
-    assert_eq!(result, 1);
+    assert_eq!(result.confirmed, 1);
 }
 
 #[tokio::test]
@@ -68,7 +68,7 @@ async fn empty_confirmations_returns_zero() {
     .await
     .unwrap();
 
-    assert_eq!(result, 0);
+    assert_eq!(result.confirmed, 0);
 }
 
 #[tokio::test]
@@ -102,7 +102,7 @@ async fn confirms_event_with_external_metadata_id_and_no_movie_id() {
     .await
     .unwrap();
 
-    assert_eq!(result, 1);
+    assert_eq!(result.confirmed, 1);
 }
 
 #[tokio::test]
@@ -194,7 +194,7 @@ async fn confirms_event_with_movie_id() {
     .await
     .unwrap();
 
-    assert_eq!(result, 1);
+    assert_eq!(result.confirmed, 1);
 }
 
 #[tokio::test]
@@ -228,7 +228,7 @@ async fn confirms_event_without_movie_id_and_without_external_metadata_id() {
     .await
     .unwrap();
 
-    assert_eq!(result, 1);
+    assert_eq!(result.confirmed, 1);
 }
 
 #[tokio::test]
@@ -282,7 +282,7 @@ async fn confirms_multiple_events() {
     .await
     .unwrap();
 
-    assert_eq!(result, 2);
+    assert_eq!(result.confirmed, 2);
 }
 
 #[tokio::test]
@@ -309,5 +309,67 @@ async fn confirms_event_without_year() {
     .await
     .unwrap();
 
-    assert_eq!(result, 1);
+    assert_eq!(result.confirmed, 1);
+}
+
+#[tokio::test]
+async fn reports_the_movies_whose_watchlist_entries_were_fulfilled() {
+    let watch_events = InMemoryStore::new();
+    let movies = InMemoryStore::new();
+    let uid = Uuid::new_v4();
+    let watchlisted = domain::testing::test_movie_with_year("Notting Hill", 1999);
+    let unlisted = domain::testing::test_movie_with_year("Heat", 1995);
+    movies.upsert_movie(&watchlisted, &[]).await.unwrap();
+    movies.upsert_movie(&unlisted, &[]).await.unwrap();
+    domain::ports::WatchlistRepository::add(
+        &*movies,
+        &domain::models::WatchlistEntry::new(UserId::from_uuid(uid), watchlisted.id().clone()),
+        &[],
+    )
+    .await
+    .unwrap();
+    let mut confirmations = Vec::new();
+    for movie in [&watchlisted, &unlisted] {
+        let event = WatchEvent::new(
+            UserId::from_uuid(uid),
+            movie.title().value().to_string(),
+            Some(movie.release_year().value()),
+            None,
+            WatchEventSource::Jellyfin,
+            chrono::Utc::now().naive_utc(),
+            Some(movie.id().clone()),
+        );
+        confirmations.push(WatchEventConfirmation {
+            watch_event_id: event.id().value(),
+            rating: 4,
+            comment: None,
+        });
+        watch_events.save(&event, &[]).await.unwrap();
+    }
+    let review_logger: Arc<dyn application::ports::ReviewLogger> =
+        Arc::new(application::diary::review_logger::DefaultReviewLogger::new(
+            Arc::clone(&movies) as _,
+            Arc::clone(&movies) as _,
+            Arc::clone(&movies) as _,
+            Arc::clone(&movies) as _,
+            Arc::new(domain::testing::FakeMetadataClient) as _,
+        ));
+
+    let result = confirm::execute(
+        &deps(&watch_events, review_logger),
+        ConfirmWatchEventsCommand {
+            user_id: uid,
+            confirmations,
+        },
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(result.confirmed, 2);
+    let fulfilled: Vec<_> = result
+        .watchlist_fulfilled
+        .iter()
+        .map(|t| t.value())
+        .collect();
+    assert_eq!(fulfilled, vec!["Notting Hill"]);
 }

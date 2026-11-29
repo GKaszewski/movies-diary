@@ -7,12 +7,14 @@ import { Textarea } from "@/components/ui/textarea"
 import { StarRating } from "@/components/star-rating"
 import { useWatchQueue, useConfirmWatch, useDismissWatch } from "@/features/webhooks"
 import { FeedSkeleton } from "@/components/feed-tab"
+import { useCelebration } from "@/lib/celebration"
 
 export function QueueTab() {
   const { t } = useTranslation()
   const { data, isPending } = useWatchQueue()
   const confirmMutation = useConfirmWatch()
   const dismissMutation = useDismissWatch()
+  const celebrate = useCelebration()
   const [ratings, setRatings] = useState<Record<string, number>>({})
   const [comments, setComments] = useState<Record<string, string>>({})
 
@@ -47,13 +49,16 @@ export function QueueTab() {
               size="sm"
               disabled={!ratings[entry.id]}
               onClick={() =>
-                confirmMutation.mutate({
-                  confirmations: [{
-                    watch_event_id: entry.id,
-                    rating: ratings[entry.id]!,
-                    comment: comments[entry.id] || undefined,
-                  }],
-                })
+                confirmMutation.mutate(
+                  {
+                    confirmations: [{
+                      watch_event_id: entry.id,
+                      rating: ratings[entry.id]!,
+                      comment: comments[entry.id] || undefined,
+                    }],
+                  },
+                  { onSuccess: (outcome) => celebrate(outcome.watchlist_fulfilled) },
+                )
               }
             >
               {t("common.confirm")}

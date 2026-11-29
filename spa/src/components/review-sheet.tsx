@@ -12,6 +12,7 @@ import { Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { posterUrl } from "@/lib/api/client"
 import { hapticMedium } from "@/lib/haptics"
+import { useCelebration } from "@/lib/celebration"
 import { formatWatchedAt, isDateOnly, parseWatchedAt } from "@/lib/date"
 import type { EditReviewRequest } from "@/features/diary"
 import type { MovieDto, ReviewDto } from "@/lib/api/common"
@@ -54,6 +55,7 @@ function LogMode({ open, onOpenChange }: { open: boolean; onOpenChange: (open: b
   const [watchMedium, setWatchMedium] = useState<string | undefined>()
   const [spoilers, setSpoilers] = useState(false)
   const logMutation = useLogReview()
+  const celebrate = useCelebration()
 
   function reset() {
     setMovie(null)
@@ -84,9 +86,13 @@ function LogMode({ open, onOpenChange }: { open: boolean; onOpenChange: (open: b
         spoilers: spoilers || undefined,
       },
       {
-        onSuccess: () => {
-          hapticMedium()
-          toast.success(t("logReview.logged", { title: movie.title }))
+        onSuccess: (logged) => {
+          if (logged.watchlist_fulfilled) {
+            celebrate([movie.title])
+          } else {
+            hapticMedium()
+            toast.success(t("logReview.logged", { title: movie.title }))
+          }
           handleClose()
         },
       },

@@ -1,5 +1,6 @@
 use api_types::{
-    ActivityFeedResponse, DiaryEntryDto, DiaryResponse, FeedEntryDto, LogReviewRequest, ReviewDto,
+    ActivityFeedResponse, DiaryEntryDto, DiaryResponse, FeedEntryDto, LogReviewRequest,
+    LogReviewResponse, ReviewDto,
 };
 use utoipa::OpenApi;
 
@@ -17,6 +18,7 @@ use utoipa::OpenApi;
         DiaryEntryDto,
         ReviewDto,
         LogReviewRequest,
+        LogReviewResponse,
         ActivityFeedResponse,
         FeedEntryDto,
     ))

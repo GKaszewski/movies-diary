@@ -25,6 +25,13 @@ pub struct LogReviewRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct LogReviewResponse {
+    pub review_id: Uuid,
+    /// The movie was on the author's watchlist and logging it took it off.
+    pub watchlist_fulfilled: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct DiaryEntryDto {
     pub movie: MovieDto,
     pub review: ReviewDto,

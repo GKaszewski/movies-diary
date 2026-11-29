@@ -8,7 +8,8 @@ use crate::{
 };
 use api_types::{
     ActivityFeedQueryParams, ActivityFeedResponse, DiaryQueryParams, DiaryResponse,
-    EditReviewRequest, ExportQueryParams, LogReviewRequest, ModerationReasonParams,
+    EditReviewRequest, ExportQueryParams, LogReviewRequest, LogReviewResponse,
+    ModerationReasonParams,
 };
 use application::diary::{
     commands::{DeleteReviewCommand, EditReviewCommand},
@@ -50,7 +51,7 @@ pub async fn get_diary(
     post, path = "/api/v1/reviews",
     request_body = LogReviewRequest,
     responses(
-        (status = 201, description = "Review created"),
+        (status = 201, description = "Review created", body = LogReviewResponse),
         (status = 400, description = "Invalid input", body = api_types::ErrorResponse),
         (status = 401, description = "Unauthorized", body = api_types::ErrorResponse),
     ),
@@ -62,12 +63,18 @@ pub async fn post_review(
     Body(req): Body<LogReviewRequest>,
 ) -> Result<impl IntoResponse, ApiError> {
     let data = LogReviewData::try_from(req).map_err(ApiError)?;
-    log_review::execute(
+    let logged = log_review::execute(
         &state.app_ctx.services.review_logger,
         data.into_command(user.0.value()),
     )
     .await?;
-    Ok(StatusCode::CREATED)
+    Ok((
+        StatusCode::CREATED,
+        Json(LogReviewResponse {
+            review_id: logged.review_id.value(),
+            watchlist_fulfilled: logged.watchlist_fulfilled,
+        }),
+    ))
 }
 
 #[utoipa::path(

@@ -16,6 +16,7 @@ import {
   Trash2,
   Upload,
   User,
+  Volume2,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
@@ -25,6 +26,7 @@ import { useDeleteOwnAccount } from "@/features/users"
 import { useSettings, useUpdateSettings } from "@/features/goals"
 import type { UpdateUserSettingsRequest } from "@/features/goals"
 import { useDocumentTitle } from "@/hooks/use-document-title"
+import { useCelebrationSound } from "@/lib/celebration"
 
 export const Route = createFileRoute("/_app/settings/")({
   component: SettingsPage,
@@ -122,6 +124,8 @@ function SettingsPage() {
 
       <PrivacySection />
 
+      <EffectsSection />
+
       {isAdmin && <SettingsGroup label={t("settings.admin")} items={admin} />}
 
       <Button
@@ -195,6 +199,31 @@ function DangerZone() {
         error={del.error}
         onSubmit={submit}
       />
+    </div>
+  )
+}
+
+function EffectsSection() {
+  const { t } = useTranslation()
+  const [soundOn, setSoundOn] = useCelebrationSound()
+
+  return (
+    <div>
+      <p className="mb-1.5 px-1 text-xs font-medium text-muted-foreground">
+        {t("settings.effects")}
+      </p>
+      <div className="divide-y divide-border rounded-xl bg-card">
+        <div className="flex items-center gap-3 p-3">
+          <span className="text-muted-foreground">
+            <Volume2 className="size-4" />
+          </span>
+          <div className="flex-1">
+            <p className="text-sm font-medium">{t("settings.celebrationSound")}</p>
+            <p className="text-xs text-muted-foreground">{t("settings.celebrationSoundDesc")}</p>
+          </div>
+          <Switch checked={soundOn} onCheckedChange={setSoundOn} />
+        </div>
+      </div>
     </div>
   )
 }
