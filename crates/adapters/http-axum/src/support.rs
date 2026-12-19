@@ -138,6 +138,7 @@ pub(crate) fn str_to_domain_field(field: &str) -> Option<DomainField> {
         "watched_at" => Some(DomainField::WatchedAt),
         "comment" => Some(DomainField::Comment),
         "external_metadata_id" => Some(DomainField::ExternalMetadataId),
+        "watch_medium" => Some(DomainField::WatchMedium),
         _ => None,
     }
 }

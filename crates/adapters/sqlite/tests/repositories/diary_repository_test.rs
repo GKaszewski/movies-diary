@@ -234,3 +234,121 @@ async fn feeds_hide_reviews_of_deleted_local_authors() {
     let social = repo.get_movie_social_feed(&movie, &page).await.unwrap();
     assert!(social.items.is_empty());
 }
+
+mod diary_filter {
+    use chrono::NaiveDate;
+    use domain::{
+        models::{DiaryFilter, DiaryPageQuery, Period, collections::PageParams},
+        ports::DiaryQuery,
+        value_objects::{UserId, WatchMedium},
+    };
+    use sqlite::SqliteDiaryRepository;
+    use sqlx::SqlitePool;
+    use uuid::Uuid;
+
+    const ALICE: &str = "11111111-1111-1111-1111-111111111111";
+
+    fn d(y: i32, m: u32, day: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(y, m, day).unwrap()
+    }
+
+    /// Alice: Inception in a cinema on 2025-12-31 23:30 and 2026-01-01, Dune
+    /// on her media server 2026-03-01, Interstellar unspecified 2026-12-31.
+    async fn repo() -> SqliteDiaryRepository {
+        let pool = SqlitePool::connect(":memory:").await.unwrap();
+        super::setup(&pool).await;
+        sqlx::query("DELETE FROM reviews")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO reviews (id, movie_id, user_id, rating, watched_at, created_at, watch_medium) VALUES
+             ('d1000000-0000-0000-0000-000000000001', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '11111111-1111-1111-1111-111111111111', 5, '2025-12-31 23:30:00', '2025-12-31 23:30:00', 'cinema'),
+             ('d1000000-0000-0000-0000-000000000002', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '11111111-1111-1111-1111-111111111111', 4, '2026-01-01 00:00:00', '2026-01-01 00:00:00', 'cinema'),
+             ('d1000000-0000-0000-0000-000000000003', 'cccccccc-cccc-cccc-cccc-cccccccccccc', '11111111-1111-1111-1111-111111111111', 4, '2026-03-01 20:00:00', '2026-03-01 20:00:00', 'media_server'),
+             ('d1000000-0000-0000-0000-000000000004', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '11111111-1111-1111-1111-111111111111', 3, '2026-12-31 23:59:59', '2026-12-31 23:59:59', NULL),
+             ('d1000000-0000-0000-0000-000000000005', 'cccccccc-cccc-cccc-cccc-cccccccccccc', '22222222-2222-2222-2222-222222222222', 2, '2026-02-01 00:00:00', '2026-02-01 00:00:00', 'cinema')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        SqliteDiaryRepository::new(pool)
+    }
+
+    fn year_2026(mediums: Vec<Option<WatchMedium>>) -> DiaryFilter {
+        DiaryFilter::new(
+            Period::new(Some(d(2026, 1, 1)), Some(d(2026, 12, 31))).unwrap(),
+            mediums,
+        )
+    }
+
+    fn alice_page(filter: DiaryFilter) -> DiaryPageQuery {
+        DiaryPageQuery {
+            user_id: Some(UserId::from_uuid(Uuid::parse_str(ALICE).unwrap())),
+            page: PageParams::new(Some(50), Some(0)).unwrap(),
+            filter,
+            ..Default::default()
+        }
+    }
+
+    #[tokio::test]
+    async fn period_covers_whole_calendar_days_inclusive() {
+        let repo = repo().await;
+        let page = repo
+            .query_diary(&alice_page(year_2026(vec![])))
+            .await
+            .unwrap();
+        assert_eq!(page.total_count, 3);
+        assert_eq!(page.items.len(), 3);
+    }
+
+    #[tokio::test]
+    async fn mediums_filter_includes_unspecified_on_request() {
+        let repo = repo().await;
+        let page = repo
+            .query_diary(&alice_page(year_2026(vec![
+                Some(WatchMedium::Cinema),
+                None,
+            ])))
+            .await
+            .unwrap();
+        let titles: Vec<&str> = page
+            .items
+            .iter()
+            .map(|e| e.movie().title().value())
+            .collect();
+        assert_eq!(page.total_count, 2);
+        assert!(titles.contains(&"Inception") && titles.contains(&"Interstellar"));
+    }
+
+    #[tokio::test]
+    async fn filter_applies_without_a_user() {
+        let repo = repo().await;
+        let q = DiaryPageQuery {
+            page: PageParams::new(Some(50), Some(0)).unwrap(),
+            filter: year_2026(vec![Some(WatchMedium::Cinema)]),
+            ..Default::default()
+        };
+        let page = repo.query_diary(&q).await.unwrap();
+        assert_eq!(page.total_count, 2, "alice 2026-01-01 and bob 2026-02-01");
+    }
+
+    #[tokio::test]
+    async fn summary_rows_are_the_users_own_matching_watchings() {
+        let repo = repo().await;
+        let alice = UserId::from_uuid(Uuid::parse_str(ALICE).unwrap());
+        let rows = repo
+            .summary_rows(
+                &alice,
+                &year_2026(vec![
+                    Some(WatchMedium::Cinema),
+                    Some(WatchMedium::MediaServer),
+                ]),
+            )
+            .await
+            .unwrap();
+        let days: Vec<NaiveDate> = rows.iter().map(|r| r.watched_on).collect();
+        assert_eq!(days, vec![d(2026, 1, 1), d(2026, 3, 1)]);
+        assert_eq!(rows[1].medium, Some(WatchMedium::MediaServer));
+    }
+}

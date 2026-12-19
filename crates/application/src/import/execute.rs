@@ -131,7 +131,7 @@ fn row_to_command(row: &ImportRow, user_id: Uuid) -> Result<LogReviewCommand, Do
         rating,
         comment: row.comment.clone(),
         watched_at,
-        watch_medium: None,
+        watch_medium: row.watch_medium,
         spoilers: false,
     })
 }

@@ -4,8 +4,9 @@ use crate::{
     errors::DomainError,
     events::DomainEvent,
     models::{
-        DiaryEntry, DiaryFilter, ExportFormat, FeedEntry, FeedSortBy, FollowingFilter,
-        ModerationAction, MovieStats, Review, ReviewHistory, UserStats, UserTrends,
+        DiaryEntry, DiaryFilter, DiaryPageQuery, ExportFormat, FeedEntry, FeedSortBy,
+        FollowingFilter, ModerationAction, MovieStats, Review, ReviewHistory, SummaryRow,
+        UserStats, UserTrends,
         collections::{PageParams, Paginated},
     },
     value_objects::{MovieId, ReviewId, UserId},
@@ -13,8 +14,16 @@ use crate::{
 
 #[async_trait]
 pub trait DiaryQuery: Send + Sync {
-    async fn query_diary(&self, filter: &DiaryFilter)
-    -> Result<Paginated<DiaryEntry>, DomainError>;
+    async fn query_diary(
+        &self,
+        filter: &DiaryPageQuery,
+    ) -> Result<Paginated<DiaryEntry>, DomainError>;
+    /// The user's own (local) watchings matching `filter`, oldest first.
+    async fn summary_rows(
+        &self,
+        user_id: &UserId,
+        filter: &DiaryFilter,
+    ) -> Result<Vec<SummaryRow>, DomainError>;
     async fn query_activity_feed(
         &self,
         page: &PageParams,

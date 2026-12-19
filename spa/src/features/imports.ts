@@ -50,6 +50,7 @@ export type PreviewRow = {
   rating?: string
   watched_at?: string
   comment?: string
+  watch_medium?: string
   errors?: string[]
 }
 

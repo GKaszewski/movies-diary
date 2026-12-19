@@ -2,6 +2,8 @@
 mod diary_repository_test;
 #[path = "repositories/image_ref_adapter_test.rs"]
 mod image_ref_adapter_test;
+#[path = "repositories/import_session_repository_test.rs"]
+mod import_session_repository_test;
 #[path = "repositories/moderation_log_test.rs"]
 mod moderation_log_test;
 #[path = "repositories/movie_dedup_test.rs"]

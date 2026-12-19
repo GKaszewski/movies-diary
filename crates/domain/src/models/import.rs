@@ -15,6 +15,7 @@ pub enum DomainField {
     WatchedAt,
     Comment,
     ExternalMetadataId,
+    WatchMedium,
 }
 
 #[derive(Debug, Clone)]
@@ -40,6 +41,7 @@ pub struct ImportRow {
     pub watched_at: Option<String>,
     pub comment: Option<String>,
     pub external_metadata_id: Option<String>,
+    pub watch_medium: Option<crate::value_objects::WatchMedium>,
 }
 
 #[derive(Debug, Clone)]

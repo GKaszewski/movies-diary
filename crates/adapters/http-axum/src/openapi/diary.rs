@@ -1,6 +1,7 @@
 use api_types::{
-    ActivityFeedResponse, DiaryEntryDto, DiaryResponse, FeedEntryDto, LogReviewRequest,
-    LogReviewResponse, ReviewDto,
+    ActivityFeedResponse, DiaryEntryDto, DiaryResponse, DiarySummaryResponse, FeedEntryDto,
+    LogReviewRequest, LogReviewResponse, MediumCountDto, MediumTallyDto, ReviewDto,
+    SummaryBucketDto, SummaryComparisonDto, TallyDto,
 };
 use utoipa::OpenApi;
 
@@ -8,6 +9,7 @@ use utoipa::OpenApi;
 #[openapi(
     paths(
         crate::api::diary::get_diary,
+        crate::api::diary::get_diary_summary,
         crate::api::diary::post_review,
         crate::api::diary::delete_review,
         crate::api::diary::export_diary,
@@ -16,6 +18,12 @@ use utoipa::OpenApi;
     components(schemas(
         DiaryResponse,
         DiaryEntryDto,
+        DiarySummaryResponse,
+        TallyDto,
+        MediumTallyDto,
+        MediumCountDto,
+        SummaryBucketDto,
+        SummaryComparisonDto,
         ReviewDto,
         LogReviewRequest,
         LogReviewResponse,

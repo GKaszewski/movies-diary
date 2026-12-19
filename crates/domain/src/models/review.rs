@@ -172,13 +172,15 @@ impl DiaryEntry {
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct DiaryFilter {
+pub struct DiaryPageQuery {
     pub sort_by: super::ReviewSortBy,
     pub page: crate::models::collections::PageParams,
     pub movie_id: Option<MovieId>,
     pub user_id: Option<UserId>,
     pub search: Option<String>,
     pub include_remote: bool,
+    /// Period and Watch Mediums narrowing the page (see CONTEXT.md).
+    pub filter: crate::models::DiaryFilter,
 }
 
 #[derive(Clone, Debug)]

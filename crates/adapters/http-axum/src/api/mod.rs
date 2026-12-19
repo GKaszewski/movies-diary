@@ -44,6 +44,7 @@ pub fn router() -> Router<AppState> {
         .route("/auth/refresh", routing::post(auth::refresh))
         .route("/auth/logout", routing::post(auth::api_logout))
         .route("/diary/export", routing::get(diary::export_diary))
+        .route("/diary/summary", routing::get(diary::get_diary_summary))
         .route("/activity-feed", routing::get(diary::get_activity_feed))
         .route("/admin/users", routing::get(admin::list_admin_users))
         .route(

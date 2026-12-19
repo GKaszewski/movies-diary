@@ -4,7 +4,7 @@ use domain::{
     testing::{
         test_movie_with_director, test_movie_with_external_id, test_movie_with_year, test_review,
     },
-    value_objects::{Comment, ExternalMetadataId, UserId},
+    value_objects::{Comment, ExternalMetadataId, UserId, WatchMedium},
 };
 use export::ExportAdapter;
 
@@ -49,7 +49,7 @@ async fn csv_has_header_and_one_row() {
         collect_stream(adapter.stream_entries(entry_stream(vec![entry]), ExportFormat::Csv)).await;
     let text = String::from_utf8(bytes).unwrap();
     assert!(text.starts_with(
-        "title,year,director,rating,comment,watched_at,external_metadata_id,spoilers\n"
+        "title,year,director,rating,comment,watched_at,external_metadata_id,spoilers,watch_medium\n"
     ));
     assert!(text.contains("Inception"));
     assert!(text.contains("2010"));
@@ -130,7 +130,7 @@ async fn empty_entries_returns_csv_header_only() {
     let text = String::from_utf8(bytes).unwrap();
     assert_eq!(
         text,
-        "title,year,director,rating,comment,watched_at,external_metadata_id,spoilers\n"
+        "title,year,director,rating,comment,watched_at,external_metadata_id,spoilers,watch_medium\n"
     );
 }
 
@@ -141,4 +141,48 @@ async fn empty_json_is_valid_empty_array() {
         collect_stream(adapter.stream_entries(entry_stream(vec![]), ExportFormat::Json)).await;
     let arr: Vec<serde_json::Value> = serde_json::from_slice(&bytes).unwrap();
     assert!(arr.is_empty());
+}
+
+fn entry_with_medium(medium: Option<WatchMedium>) -> DiaryEntry {
+    let movie = test_movie_with_year("Heat", 1995);
+    let review = test_review(movie.id(), &UserId::generate(), 4).apply_edit(ReviewEdit {
+        watch_medium: Some(medium),
+        ..Default::default()
+    });
+    DiaryEntry::new(movie, review)
+}
+
+#[tokio::test]
+async fn csv_ends_each_row_with_watch_medium() {
+    let bytes = collect_stream(ExportAdapter.stream_entries(
+        entry_stream(vec![
+            entry_with_medium(Some(WatchMedium::MediaServer)),
+            entry_with_medium(None),
+        ]),
+        ExportFormat::Csv,
+    ))
+    .await;
+    let text = String::from_utf8(bytes).unwrap();
+    let rows: Vec<&str> = text.lines().skip(1).collect();
+    assert!(rows[0].ends_with(",media_server"), "{}", rows[0]);
+    assert!(
+        rows[1].ends_with(",false,"),
+        "unspecified is empty: {}",
+        rows[1]
+    );
+}
+
+#[tokio::test]
+async fn json_includes_watch_medium_or_null() {
+    let bytes = collect_stream(ExportAdapter.stream_entries(
+        entry_stream(vec![
+            entry_with_medium(Some(WatchMedium::Cinema)),
+            entry_with_medium(None),
+        ]),
+        ExportFormat::Json,
+    ))
+    .await;
+    let arr: Vec<serde_json::Value> = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(arr[0]["watch_medium"], "cinema");
+    assert_eq!(arr[1]["watch_medium"], serde_json::Value::Null);
 }

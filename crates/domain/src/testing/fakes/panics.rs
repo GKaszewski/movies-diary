@@ -3,7 +3,7 @@ use async_trait::async_trait;
 use crate::{
     errors::DomainError,
     models::{
-        AnnotatedRow, DiaryEntry, DiaryFilter, EntityType, ExportFormat, ExternalPersonId,
+        AnnotatedRow, DiaryEntry, DiaryPageQuery, EntityType, ExportFormat, ExternalPersonId,
         FeedEntry, FeedSortBy, FieldMapping, FileFormat, FollowingFilter, ImportError,
         ImportProfile, ImportSession, IndexableDocument, MovieProfile, MovieStats, ParsedFile,
         Person, PersonCredits, PersonEnrichmentData, PersonId, RefreshSession, RemoteActorInfo,
@@ -36,7 +36,14 @@ pub struct PanicDiaryQuery;
 
 #[async_trait]
 impl DiaryQuery for PanicDiaryQuery {
-    async fn query_diary(&self, _: &DiaryFilter) -> Result<Paginated<DiaryEntry>, DomainError> {
+    async fn query_diary(&self, _: &DiaryPageQuery) -> Result<Paginated<DiaryEntry>, DomainError> {
+        panic!("PanicDiaryQuery called")
+    }
+    async fn summary_rows(
+        &self,
+        _: &crate::value_objects::UserId,
+        _: &crate::models::DiaryFilter,
+    ) -> Result<Vec<crate::models::SummaryRow>, DomainError> {
         panic!("PanicDiaryQuery called")
     }
     async fn query_activity_feed(

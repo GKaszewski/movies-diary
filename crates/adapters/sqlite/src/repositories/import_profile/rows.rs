@@ -16,6 +16,7 @@ pub(super) enum DomainFieldJson {
     WatchedAt,
     Comment,
     ExternalMetadataId,
+    WatchMedium,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -43,6 +44,7 @@ pub(super) fn mapping_to_json(m: &FieldMapping) -> FieldMappingJson {
             DomainField::WatchedAt => DomainFieldJson::WatchedAt,
             DomainField::Comment => DomainFieldJson::Comment,
             DomainField::ExternalMetadataId => DomainFieldJson::ExternalMetadataId,
+            DomainField::WatchMedium => DomainFieldJson::WatchMedium,
         },
         transform: match &m.transform {
             Transform::RatingScale(f) => TransformJson::RatingScale(*f),
@@ -63,6 +65,7 @@ pub(super) fn mapping_from_json(j: FieldMappingJson) -> FieldMapping {
             DomainFieldJson::WatchedAt => DomainField::WatchedAt,
             DomainFieldJson::Comment => DomainField::Comment,
             DomainFieldJson::ExternalMetadataId => DomainField::ExternalMetadataId,
+            DomainFieldJson::WatchMedium => DomainField::WatchMedium,
         },
         transform: match j.transform {
             TransformJson::RatingScale(f) => Transform::RatingScale(f),

@@ -8,13 +8,14 @@ use crate::{
 };
 use api_types::{
     ActivityFeedQueryParams, ActivityFeedResponse, DiaryQueryParams, DiaryResponse,
-    EditReviewRequest, ExportQueryParams, LogReviewRequest, LogReviewResponse,
-    ModerationReasonParams,
+    DiarySummaryQueryParams, DiarySummaryResponse, EditReviewRequest, ExportQueryParams,
+    LogReviewRequest, LogReviewResponse, ModerationReasonParams,
 };
 use application::diary::{
     commands::{DeleteReviewCommand, EditReviewCommand},
-    delete_review, edit_review, get_activity_feed as get_feed_uc, get_diary, log_review,
-    queries::GetActivityFeedQuery,
+    delete_review, edit_review, get_activity_feed as get_feed_uc, get_diary, get_diary_summary,
+    log_review,
+    queries::{GetActivityFeedQuery, GetDiarySummaryQuery},
 };
 use axum::{Json, extract::State, http::StatusCode, response::IntoResponse};
 use uuid::Uuid;
@@ -24,6 +25,7 @@ use uuid::Uuid;
     params(DiaryQueryParams),
     responses(
         (status = 200, body = DiaryResponse),
+        (status = 400, description = "Invalid Diary Filter", body = api_types::ErrorResponse),
         (status = 401, description = "Unauthorized", body = api_types::ErrorResponse),
     ),
     security(("bearer_auth" = []))
@@ -32,8 +34,8 @@ pub async fn get_diary(
     State(state): State<AppState>,
     Params(params): Params<DiaryQueryParams>,
 ) -> Result<Json<DiaryResponse>, ApiError> {
-    let page =
-        get_diary::execute(&state.app_ctx.deps.diary.get_diary, to_diary_query(params)).await?;
+    let query = to_diary_query(params).map_err(ApiError)?;
+    let page = get_diary::execute(&state.app_ctx.deps.diary.get_diary, query).await?;
 
     Ok(Json(DiaryResponse {
         items: page
@@ -45,6 +47,39 @@ pub async fn get_diary(
         limit: page.limit,
         offset: page.offset,
     }))
+}
+
+/// The caller's own Diary Summary under a Diary Filter (ADR-0018).
+#[utoipa::path(
+    get, path = "/api/v1/diary/summary",
+    params(DiarySummaryQueryParams),
+    responses(
+        (status = 200, body = DiarySummaryResponse),
+        (status = 400, description = "Invalid Diary Filter", body = api_types::ErrorResponse),
+        (status = 401, description = "Unauthorized", body = api_types::ErrorResponse),
+    ),
+    security(("bearer_auth" = []))
+)]
+pub async fn get_diary_summary(
+    State(state): State<AppState>,
+    user: AuthenticatedUser,
+    Params(params): Params<DiarySummaryQueryParams>,
+) -> Result<Json<DiarySummaryResponse>, ApiError> {
+    let filter = api_types::mappers::diary_filter_from_params(
+        params.from.as_deref(),
+        params.to.as_deref(),
+        params.medium.as_deref(),
+    )
+    .map_err(ApiError)?;
+    let summary = get_diary_summary::execute(
+        &state.app_ctx.deps.diary.get_diary_summary,
+        GetDiarySummaryQuery {
+            user_id: user.0.value(),
+            filter,
+        },
+    )
+    .await?;
+    Ok(Json(api_types::mappers::diary_summary_to_dto(&summary)))
 }
 
 #[utoipa::path(

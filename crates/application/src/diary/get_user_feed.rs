@@ -33,6 +33,7 @@ pub async fn execute(
         sort_by: Some(ReviewSortBy::Descending),
         movie_id: None,
         user_id: Some(user_id),
+        filter: Default::default(),
     };
     let get_diary_deps = GetDiaryDeps {
         diary: deps.diary.clone(),

@@ -77,7 +77,7 @@
   "diary": {
     "title": "Diary",
     "noEntries": "No entries",
-    "nothingLogged": "Nothing logged this month",
+    "nothingLogged": "Nothing logged in this period",
     "deleteReview": "Delete this review?"
   },
   "movie": {
@@ -369,7 +369,8 @@
     "physicalMedia": "Physical Media",
     "download": "Download",
     "mediaServer": "Media Server",
-    "other": "Other"
+    "other": "Other",
+    "unspecified": "Unspecified"
   },
   "editReview": {
     "title": "Edit Review",
@@ -424,6 +425,7 @@
     "fieldWatchedAt": "Watched At",
     "fieldComment": "Comment",
     "fieldExternalId": "External ID",
+    "fieldWatchMedium": "Watched via",
     "fieldSkip": "Skip",
     "scale1to5": "1–5 (keep as-is)",
     "scale1to10": "1–10 → 1–5 (×0.5)",
@@ -519,5 +521,32 @@
   "celebration": {
     "crossedOffOne": "Crossed {{title}} off your watchlist 🎉",
     "crossedOffMany": "Crossed {{count}} movies off your watchlist 🎉"
+  },
+  "diaryFilter": {
+    "period": "Period",
+    "custom": "Custom range",
+    "apply": "Apply",
+    "open": "…",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "preset": {
+      "this_month": "This month",
+      "last_month": "Last month",
+      "last_30_days": "Last 30 days",
+      "this_year": "This year",
+      "last_year": "Last year",
+      "last_12_months": "Last 12 months",
+      "all_time": "All time"
+    }
+  },
+  "diarySummary": {
+    "title": "Summary",
+    "watchings_one": "watching",
+    "watchings_other": "watchings",
+    "distinctMovies_one": "{{count}} movie",
+    "distinctMovies_other": "{{count}} movies",
+    "versus_one": "vs {{count}} watching in {{range}}",
+    "versus_other": "vs {{count}} watchings in {{range}}",
+    "empty": "Nothing watched in this period."
   }
 }

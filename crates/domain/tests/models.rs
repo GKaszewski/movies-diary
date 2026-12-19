@@ -1,5 +1,7 @@
 #[path = "models/constructors_test.rs"]
 mod constructors_test;
+#[path = "models/diary_filter_test.rs"]
+mod diary_filter_test;
 #[path = "models/goal_test.rs"]
 mod goal_test;
 #[path = "models/moderation_test.rs"]

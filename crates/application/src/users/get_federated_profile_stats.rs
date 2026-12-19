@@ -14,7 +14,7 @@
 
 use crate::users::{
     deps::GetFederatedProfileStatsDeps,
-    diary_filter::{feed_sort_to_direction, paged_user_filter},
+    diary_page_query::{feed_sort_to_direction, paged_user_filter},
     queries::{GetUserProfileQuery, ProfileView},
 };
 use domain::{

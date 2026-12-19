@@ -1,4 +1,4 @@
-use domain::models::ReviewSortBy;
+use domain::models::{DiaryFilter, ReviewSortBy};
 use uuid::Uuid;
 
 pub struct GetDiaryQuery {
@@ -7,6 +7,12 @@ pub struct GetDiaryQuery {
     pub sort_by: Option<ReviewSortBy>,
     pub movie_id: Option<Uuid>,
     pub user_id: Option<Uuid>,
+    pub filter: DiaryFilter,
+}
+
+pub struct GetDiarySummaryQuery {
+    pub user_id: Uuid,
+    pub filter: DiaryFilter,
 }
 
 pub struct GetReviewHistoryQuery {

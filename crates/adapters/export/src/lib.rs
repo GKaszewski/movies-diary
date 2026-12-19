@@ -27,7 +27,7 @@ fn stream_csv(
     use futures::StreamExt;
     let header = futures::stream::once(async {
         Ok(Bytes::from_static(
-            b"title,year,director,rating,comment,watched_at,external_metadata_id,spoilers\n",
+            b"title,year,director,rating,comment,watched_at,external_metadata_id,spoilers,watch_medium\n",
         ))
     });
     let rows = entries.map(|r| r.map(|e| Bytes::from(csv_row(&e))));
@@ -81,9 +81,14 @@ fn csv_row(e: &DiaryEntry) -> String {
         .map(|id| id.value().to_string())
         .unwrap_or_default();
     let spoilers = e.review().spoilers();
+    let medium = e
+        .review()
+        .watch_medium()
+        .map(|m| m.to_string())
+        .unwrap_or_default();
     format!(
-        "{},{},{},{},{},{},{},{}\n",
-        title, year, director, rating, comment, watched_at, ext_id, spoilers
+        "{},{},{},{},{},{},{},{},{}\n",
+        title, year, director, rating, comment, watched_at, ext_id, spoilers, medium
     )
 }
 
@@ -105,5 +110,6 @@ fn entry_to_json(e: &DiaryEntry) -> serde_json::Value {
         "watched_at": e.review().watched_at().format("%Y-%m-%d").to_string(),
         "external_metadata_id": e.movie().external_metadata_id().map(|id| id.value().to_string()),
         "spoilers": e.review().spoilers(),
+        "watch_medium": e.review().watch_medium().map(|m| m.to_string()),
     })
 }

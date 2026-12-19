@@ -88,8 +88,11 @@ fn sort_by_asc_string_becomes_ascending() {
         offset: None,
         movie_id: None,
         user_id: None,
+        from: None,
+        to: None,
+        medium: None,
     };
-    let query = to_diary_query(params);
+    let query = to_diary_query(params).unwrap();
     assert!(matches!(
         query.sort_by,
         Some(domain::models::ReviewSortBy::Ascending)
@@ -104,8 +107,11 @@ fn sort_by_other_string_becomes_descending() {
         offset: None,
         movie_id: None,
         user_id: None,
+        from: None,
+        to: None,
+        medium: None,
     };
-    let query = to_diary_query(params);
+    let query = to_diary_query(params).unwrap();
     assert!(matches!(
         query.sort_by,
         Some(domain::models::ReviewSortBy::Descending)

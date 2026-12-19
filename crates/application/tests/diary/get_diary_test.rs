@@ -16,6 +16,7 @@ async fn returns_empty_page() {
             sort_by: None,
             movie_id: None,
             user_id: None,
+            filter: Default::default(),
         },
     )
     .await

@@ -12,6 +12,22 @@ _Avoid_: Diary entry, post
 A Review together with the Movie it is about, as it appears in a diary or a feed.
 _Avoid_: Review (that is the record itself)
 
+**Watch Medium**:
+How a single watching happened: cinema, streaming, TV, physical media, download, media server, or other. It belongs to one Review, so watchings of the same movie can each have a different medium. A Review that does not record one is _Unspecified_.
+_Avoid_: Media type, format, source
+
+**Period**:
+An inclusive span of calendar days that a Review's watched date falls in. Either end may be open; with neither end it covers all time.
+_Avoid_: Date range, timeframe
+
+**Diary Filter**:
+A Period plus a set of Watch Mediums (possibly including Unspecified) that narrows a diary to the Diary Entries matching both. No mediums chosen means every medium.
+_Avoid_: Query, search
+
+**Diary Summary**:
+What a user's own diary amounts to under one Diary Filter: how many watchings and distinct movies, split by Watch Medium, over time, and against an earlier comparison Period. Private to its owner; counts are always shown, however small.
+_Avoid_: Stats, report, analytics, insights (those are other things)
+
 **Watchlist Fulfilment**:
 Logging a Review of a movie that was on the author's Watchlist, which takes it off the Watchlist.
 _Avoid_: Watchlist completion, crossing off

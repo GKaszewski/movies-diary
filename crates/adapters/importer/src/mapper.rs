@@ -27,6 +27,16 @@ fn map_row(row: &[String], columns: &[String], mappings: &[FieldMapping]) -> Row
         if raw_value.is_empty() {
             continue;
         }
+        if mapping.domain_field == DomainField::WatchMedium {
+            // Mirrors the export: empty or `unspecified` means no Watch Medium.
+            if raw_value != domain::models::UNSPECIFIED {
+                match raw_value.parse() {
+                    Ok(medium) => import_row.watch_medium = Some(medium),
+                    Err(e) => errors.push(import_error(e)),
+                }
+            }
+            continue;
+        }
         if let Some(value) = apply_transform(raw_value, &mapping.transform, &mut errors) {
             set_field(&mut import_row, &mapping.domain_field, value);
         }
@@ -54,6 +64,13 @@ fn map_row(row: &[String], columns: &[String], mappings: &[FieldMapping]) -> Row
     }
 }
 
+fn import_error(e: domain::errors::DomainError) -> String {
+    match e {
+        domain::errors::DomainError::ValidationError(msg) => msg,
+        other => other.to_string(),
+    }
+}
+
 fn apply_transform(value: &str, transform: &Transform, errors: &mut Vec<String>) -> Option<String> {
     match transform {
         Transform::Identity => Some(value.to_string()),
@@ -77,5 +94,6 @@ fn set_field(row: &mut ImportRow, field: &DomainField, value: String) {
         DomainField::WatchedAt => row.watched_at = Some(value),
         DomainField::Comment => row.comment = Some(value),
         DomainField::ExternalMetadataId => row.external_metadata_id = Some(value),
+        DomainField::WatchMedium => {} // parsed in `map_row`
     }
 }

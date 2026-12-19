@@ -266,8 +266,13 @@ impl LogReviewData {
     }
 }
 
-pub fn to_diary_query(p: DiaryQueryParams) -> GetDiaryQuery {
-    GetDiaryQuery {
+pub fn to_diary_query(p: DiaryQueryParams) -> Result<GetDiaryQuery, DomainError> {
+    let filter = api_types::mappers::diary_filter_from_params(
+        p.from.as_deref(),
+        p.to.as_deref(),
+        p.medium.as_deref(),
+    )?;
+    Ok(GetDiaryQuery {
         limit: p.limit,
         offset: p.offset,
         sort_by: p.sort_by.as_deref().map(|s| match s {
@@ -278,7 +283,8 @@ pub fn to_diary_query(p: DiaryQueryParams) -> GetDiaryQuery {
         }),
         movie_id: p.movie_id,
         user_id: p.user_id,
-    }
+        filter,
+    })
 }
 
 // ── Integrations forms ────────────────────────────────────────────────────────

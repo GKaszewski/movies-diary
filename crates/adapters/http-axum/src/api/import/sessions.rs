@@ -208,6 +208,7 @@ pub async fn api_get_preview(
                         rating: row.rating.clone(),
                         watched_at: row.watched_at.clone(),
                         comment: row.comment.clone(),
+                        watch_medium: row.watch_medium.map(|m| m.to_string()),
                     })
                 }
                 RowResult::Valid(row) => PreviewRowDto::Valid(api_types::PreviewRowData {
@@ -218,6 +219,7 @@ pub async fn api_get_preview(
                     rating: row.rating.clone(),
                     watched_at: row.watched_at.clone(),
                     comment: row.comment.clone(),
+                    watch_medium: row.watch_medium.map(|m| m.to_string()),
                 }),
                 RowResult::Invalid { errors, .. } => PreviewRowDto::Invalid {
                     index: i,

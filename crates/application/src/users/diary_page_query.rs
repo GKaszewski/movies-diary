@@ -1,11 +1,11 @@
 //! Shared, pure helpers for turning a `GetUserProfileQuery`'s sort/paging/search
-//! fields into a `DiaryFilter`. Used by both halves of the former `get_profile`
+//! fields into a `DiaryPageQuery`. Used by both halves of the former `get_profile`
 //! split (`get_local_profile`, `get_federated_profile_stats`) so the query-shaping
 //! logic has exactly one definition.
 
 use domain::{
     errors::DomainError,
-    models::{DiaryFilter, FeedSortBy, ReviewSortBy, collections::PageParams},
+    models::{DiaryPageQuery, FeedSortBy, ReviewSortBy, collections::PageParams},
     value_objects::UserId,
 };
 
@@ -25,15 +25,16 @@ pub(super) fn paged_user_filter(
     offset: Option<u32>,
     search: Option<String>,
     include_remote: bool,
-) -> Result<DiaryFilter, DomainError> {
+) -> Result<DiaryPageQuery, DomainError> {
     let page = PageParams::new(limit, offset)?;
-    Ok(DiaryFilter {
+    Ok(DiaryPageQuery {
         sort_by,
         page,
         movie_id: None,
         user_id: Some(user_id),
         search,
         include_remote,
+        filter: Default::default(),
     })
 }
 

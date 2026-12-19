@@ -24,6 +24,7 @@ pub(super) enum DomainFieldJson {
     WatchedAt,
     Comment,
     ExternalMetadataId,
+    WatchMedium,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -56,6 +57,9 @@ pub(super) struct ImportRowJson {
     comment: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     external_metadata_id: Option<String>,
+    /// Watch Medium wire name; absent in sessions stored before it was importable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    watch_medium: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -84,6 +88,7 @@ pub(super) fn domain_field_to_json(f: &DomainField) -> DomainFieldJson {
         DomainField::WatchedAt => DomainFieldJson::WatchedAt,
         DomainField::Comment => DomainFieldJson::Comment,
         DomainField::ExternalMetadataId => DomainFieldJson::ExternalMetadataId,
+        DomainField::WatchMedium => DomainFieldJson::WatchMedium,
     }
 }
 
@@ -96,6 +101,7 @@ pub(super) fn domain_field_from_json(j: DomainFieldJson) -> DomainField {
         DomainFieldJson::WatchedAt => DomainField::WatchedAt,
         DomainFieldJson::Comment => DomainField::Comment,
         DomainFieldJson::ExternalMetadataId => DomainField::ExternalMetadataId,
+        DomainFieldJson::WatchMedium => DomainField::WatchMedium,
     }
 }
 
@@ -140,6 +146,7 @@ pub(super) fn import_row_to_json(r: &ImportRow) -> ImportRowJson {
         watched_at: r.watched_at.clone(),
         comment: r.comment.clone(),
         external_metadata_id: r.external_metadata_id.clone(),
+        watch_medium: r.watch_medium.map(|m| m.to_string()),
     }
 }
 
@@ -152,6 +159,8 @@ pub(super) fn import_row_from_json(j: ImportRowJson) -> ImportRow {
         watched_at: j.watched_at,
         comment: j.comment,
         external_metadata_id: j.external_metadata_id,
+        // Written by `import_row_to_json` from a valid medium, so it parses.
+        watch_medium: j.watch_medium.and_then(|m| m.parse().ok()),
     }
 }
 

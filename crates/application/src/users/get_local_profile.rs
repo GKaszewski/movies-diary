@@ -6,7 +6,7 @@
 
 use crate::users::{
     deps::GetLocalProfileDeps,
-    diary_filter::{feed_sort_to_direction, paged_user_filter},
+    diary_page_query::{feed_sort_to_direction, paged_user_filter},
     queries::{GetUserProfileQuery, ProfileView},
 };
 use domain::{

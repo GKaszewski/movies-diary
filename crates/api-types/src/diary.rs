@@ -45,6 +45,80 @@ pub struct DiaryQueryParams {
     pub sort_by: Option<String>,
     pub movie_id: Option<Uuid>,
     pub user_id: Option<Uuid>,
+    /// First day of the Period (inclusive), `YYYY-MM-DD`.
+    pub from: Option<String>,
+    /// Last day of the Period (inclusive), `YYYY-MM-DD`.
+    pub to: Option<String>,
+    /// Comma-separated Watch Mediums; `unspecified` matches Reviews without one.
+    #[param(example = "cinema,unspecified")]
+    pub medium: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct DiarySummaryQueryParams {
+    /// First day of the Period (inclusive), `YYYY-MM-DD`.
+    pub from: Option<String>,
+    /// Last day of the Period (inclusive), `YYYY-MM-DD`.
+    pub to: Option<String>,
+    /// Comma-separated Watch Mediums; `unspecified` matches Reviews without one.
+    #[param(example = "cinema,unspecified")]
+    pub medium: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct TallyDto {
+    pub watchings: u32,
+    pub distinct_movies: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct MediumTallyDto {
+    /// A Watch Medium, or `unspecified`.
+    pub medium: String,
+    pub watchings: u32,
+    pub distinct_movies: u32,
+    /// Fraction (0..=1) of the Period's watchings.
+    pub share: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct MediumCountDto {
+    pub medium: String,
+    pub watchings: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct SummaryBucketDto {
+    /// First day of the bucket, trimmed to the Period (`YYYY-MM-DD`).
+    pub start: String,
+    /// Last day of the bucket, trimmed to the Period (`YYYY-MM-DD`).
+    pub end: String,
+    pub watchings: u32,
+    pub by_medium: Vec<MediumCountDto>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct SummaryComparisonDto {
+    pub from: String,
+    pub to: String,
+    pub totals: TallyDto,
+    pub by_medium: Vec<MediumTallyDto>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct DiarySummaryResponse {
+    pub from: Option<String>,
+    pub to: Option<String>,
+    /// The mediums the summary is restricted to; empty means every medium.
+    pub mediums: Vec<String>,
+    pub totals: TallyDto,
+    pub by_medium: Vec<MediumTallyDto>,
+    /// `day`, `week` (ISO, Monday-first), `month` or `year`; absent when there is nothing to chart.
+    pub granularity: Option<String>,
+    pub series: Vec<SummaryBucketDto>,
+    /// The earlier Period compared against (ADR-0018); absent for open-ended Periods.
+    pub comparison: Option<SummaryComparisonDto>,
 }
 
 #[derive(Debug, Clone, Deserialize, utoipa::IntoParams)]

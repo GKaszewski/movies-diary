@@ -31,6 +31,16 @@ impl fmt::Display for WatchMedium {
 }
 
 impl WatchMedium {
+    pub const ALL: [WatchMedium; 7] = [
+        Self::Cinema,
+        Self::Streaming,
+        Self::TV,
+        Self::PhysicalMedia,
+        Self::Download,
+        Self::MediaServer,
+        Self::Other,
+    ];
+
     pub fn label(&self) -> &'static str {
         match self {
             Self::Cinema => "Cinema",

@@ -30,7 +30,7 @@ pub struct ImportMappingTemplate<'a> {
 pub struct ImportPreviewTemplate<'a> {
     pub ctx: &'a HtmlPageContext,
     pub session_id: &'a str,
-    pub columns: &'a [String],
+    pub columns: &'a [&'a str],
     pub rows: &'a [ImportPreviewRow],
 }
 

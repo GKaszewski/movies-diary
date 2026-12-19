@@ -91,6 +91,7 @@ pub async fn get_mapping_page(
         ("watched_at", "Watched At"),
         ("comment", "Comment"),
         ("external_metadata_id", "External ID"),
+        ("watch_medium", "Watched Via"),
     ];
     render_page(ImportMappingTemplate {
         ctx: &ctx,

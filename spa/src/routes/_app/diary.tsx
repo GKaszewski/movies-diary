@@ -1,8 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { useCallback, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { BookOpen, ChevronLeft, ChevronRight, Pencil } from "lucide-react"
-import { format, startOfMonth, subMonths } from "date-fns"
+import { BookOpen, Pencil } from "lucide-react"
 import { ReviewSheet } from "@/components/review-sheet"
 import { ReviewDetailSheet } from "@/components/review-detail-sheet"
 import { EditableContextMenu } from "@/components/editable-context-menu"
@@ -12,13 +11,33 @@ import { SwipeToDelete } from "@/components/swipe-to-delete"
 import { WatchMediumBadge } from "@/components/watch-medium-badge"
 import { VirtualList } from "@/components/virtual-list"
 import { Button } from "@/components/ui/button"
+import { DiaryFilterBar } from "@/components/diary-filter-bar"
+import { DiarySummaryCard } from "@/components/diary-summary-card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useAuth } from "@/components/auth-provider"
-import { useInfiniteDiary, useDeleteReview } from "@/features/diary"
+import { useInfiniteDiary, useDeleteReview, useDiarySummary } from "@/features/diary"
+import { monthBounds, type PeriodBounds } from "@/lib/periods"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import type { DiaryEntryDto } from "@/lib/api/common"
 
+type DiarySearch = {
+  from?: string
+  to?: string
+  /** Comma-separated Watch Mediums, `unspecified` included. */
+  medium?: string
+  /** Explicit all-time Period; without any bounds the Diary shows this month. */
+  all?: true
+}
+
+const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v)
+
 export const Route = createFileRoute("/_app/diary")({
+  validateSearch: (search: Record<string, unknown>): DiarySearch => ({
+    from: isDay(search.from) ? search.from : undefined,
+    to: isDay(search.to) ? search.to : undefined,
+    medium: typeof search.medium === "string" && search.medium ? search.medium : undefined,
+    all: search.all === true || search.all === "true" ? true : undefined,
+  }),
   component: DiaryPage,
 })
 
@@ -35,19 +54,28 @@ function DiaryPage() {
   const { t } = useTranslation()
   const { auth } = useAuth()
   useDocumentTitle(t("diary.title"))
-  const [month, setMonth] = useState(() => startOfMonth(new Date()))
-  const { data, isPending, hasNextPage, isFetchingNextPage, fetchNextPage } =
-    useInfiniteDiary({ sort_by: "desc", user_id: auth?.user_id })
+  const search = Route.useSearch()
+  const navigate = Route.useNavigate()
+
+  const period: PeriodBounds = search.all
+    ? {}
+    : search.from || search.to
+      ? { from: search.from, to: search.to }
+      : monthBounds(new Date())
+  const mediums = search.medium ? search.medium.split(",") : []
+  const filter = { ...period, medium: search.medium }
+
+  const { data, isPending, hasNextPage, isFetchingNextPage, fetchNextPage } = useInfiniteDiary({
+    sort_by: "desc",
+    user_id: auth?.user_id,
+    ...filter,
+  })
+  const summary = useDiarySummary(filter, !!auth?.user_id)
   const deleteReview = useDeleteReview()
   const [editingEntry, setEditingEntry] = useState<DiaryEntryDto | null>(null)
   const [detailEntry, setDetailEntry] = useState<DiaryEntryDto | null>(null)
 
-  const monthLabel = format(month, "MMMM yyyy")
-  const monthStr = format(month, "yyyy-MM")
-
-  const allItems = data?.pages.flatMap((p) => p.items) ?? []
-  const filtered = allItems.filter((e) => e.review.watched_at.startsWith(monthStr))
-  const grouped = groupByDate(filtered)
+  const grouped = groupByDate(data?.pages.flatMap((p) => p.items) ?? [])
   const loadMore = useCallback(() => fetchNextPage(), [fetchNextPage])
 
   type FlatItem =
@@ -59,41 +87,33 @@ function DiaryPage() {
     ...entries.map((entry) => ({ type: "entry" as const, entry })),
   ])
 
-  const activeMonths = [...new Set(allItems.map((e) => e.review.watched_at.slice(0, 7)))].sort()
-
-  const prevMonth = activeMonths.filter((m) => m < monthStr).at(-1)
-  const nextMonth = activeMonths.filter((m) => m > monthStr).find(() => true)
-
-  const canGoBack = hasNextPage || !!prevMonth
-  const canGoForward = !!nextMonth && startOfMonth(new Date(nextMonth + "-01")) <= startOfMonth(new Date())
-
-  function goBack() {
-    if (prevMonth) {
-      setMonth(startOfMonth(new Date(prevMonth + "-01")))
-    } else {
-      setMonth((m) => subMonths(m, 1))
-    }
+  function setPeriod(next: PeriodBounds) {
+    navigate({
+      search: (prev) => ({
+        medium: prev.medium,
+        from: next.from,
+        to: next.to,
+        all: !next.from && !next.to ? true : undefined,
+      }),
+    })
   }
 
-  function goForward() {
-    if (nextMonth) {
-      setMonth(startOfMonth(new Date(nextMonth + "-01")))
-    }
+  function setMediums(next: string[]) {
+    navigate({ search: (prev) => ({ ...prev, medium: next.length ? next.join(",") : undefined }) })
   }
 
   return (
     <div className="space-y-4 p-4">
       <h1 className="text-lg font-bold">{t("diary.title")}</h1>
 
-      <div className="flex items-center justify-between rounded-xl bg-card px-3 py-2">
-        <Button variant="ghost" size="icon" onClick={goBack} disabled={!canGoBack}>
-          <ChevronLeft className="size-5" />
-        </Button>
-        <span className="text-sm font-medium">{monthLabel}</span>
-        <Button variant="ghost" size="icon" onClick={goForward} disabled={!canGoForward}>
-          <ChevronRight className="size-5" />
-        </Button>
-      </div>
+      <DiaryFilterBar
+        period={period}
+        mediums={mediums}
+        onPeriodChange={setPeriod}
+        onMediumsChange={setMediums}
+      />
+
+      <DiarySummaryCard summary={summary.data} isPending={summary.isPending} />
 
       {isPending && <DiarySkeleton />}
 

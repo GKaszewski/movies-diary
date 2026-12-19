@@ -384,3 +384,191 @@ async fn get_api_insights_rejects_unknown_time_zone() {
     let (status, _) = get_insights_json(app, &token, "?tz=Mars/Olympus").await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 }
+
+// ── Diary Filter & Diary Summary ─────────────────────────────────────────────
+
+async fn seed_watching(
+    pool: &SqlitePool,
+    user_id: Uuid,
+    title: &str,
+    at: &str,
+    medium: Option<&str>,
+) {
+    let movie_id = match sqlx::query_scalar::<_, String>("SELECT id FROM movies WHERE title = ?")
+        .bind(title)
+        .fetch_optional(pool)
+        .await
+        .unwrap()
+    {
+        Some(id) => id,
+        None => {
+            let id = Uuid::new_v4().to_string();
+            sqlx::query("INSERT INTO movies (id, title, release_year) VALUES (?, ?, 2020)")
+                .bind(&id)
+                .bind(title)
+                .execute(pool)
+                .await
+                .unwrap();
+            id
+        }
+    };
+    sqlx::query(
+        "INSERT INTO reviews (id, movie_id, user_id, rating, watched_at, created_at, watch_medium) \
+         VALUES (?, ?, ?, 4, ?, ?, ?)",
+    )
+    .bind(Uuid::new_v4().to_string())
+    .bind(&movie_id)
+    .bind(user_id.to_string())
+    .bind(at)
+    .bind(at)
+    .bind(medium)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+async fn get_json(app: Router, uri: &str, token: Option<&str>) -> (StatusCode, serde_json::Value) {
+    let mut req = Request::builder().uri(uri);
+    if let Some(t) = token {
+        req = req.header("authorization", format!("Bearer {t}"));
+    }
+    let response = app
+        .oneshot(with_ip(req.body(Body::empty()).unwrap()))
+        .await
+        .unwrap();
+    let status = response.status();
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null),
+    )
+}
+
+async fn diary_summary_fixture() -> (Router, Uuid, String) {
+    let (app, pool, user_id, token) = test_app_with_user().await;
+    seed_watching(
+        &pool,
+        user_id,
+        "Dune",
+        "2025-06-01 20:00:00",
+        Some("cinema"),
+    )
+    .await;
+    seed_watching(
+        &pool,
+        user_id,
+        "Dune",
+        "2026-03-01 20:00:00",
+        Some("cinema"),
+    )
+    .await;
+    seed_watching(
+        &pool,
+        user_id,
+        "Dune",
+        "2026-03-15 20:00:00",
+        Some("media_server"),
+    )
+    .await;
+    seed_watching(
+        &pool,
+        user_id,
+        "Heat",
+        "2026-07-01 20:00:00",
+        Some("cinema"),
+    )
+    .await;
+    seed_watching(&pool, user_id, "Alien", "2026-08-01 20:00:00", None).await;
+    (app, user_id, token)
+}
+
+#[tokio::test]
+async fn diary_list_honours_period_and_mediums() {
+    let (app, user_id, token) = diary_summary_fixture().await;
+    let (status, json) = get_json(
+        app,
+        &format!("/api/v1/diary?user_id={user_id}&from=2026-01-01&to=2026-12-31&medium=cinema,unspecified&limit=50"),
+        Some(&token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{json}");
+    assert_eq!(
+        json["total_count"], 3,
+        "two cinema + one unspecified in 2026"
+    );
+}
+
+#[tokio::test]
+async fn diary_list_rejects_reversed_period() {
+    let (app, user_id, token) = diary_summary_fixture().await;
+    let (status, json) = get_json(
+        app,
+        &format!("/api/v1/diary?user_id={user_id}&from=2026-02-01&to=2026-01-01"),
+        Some(&token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{json}");
+}
+
+#[tokio::test]
+async fn diary_summary_counts_cinema_watchings_this_year_against_last() {
+    let (app, _, token) = diary_summary_fixture().await;
+    let (status, json) = get_json(
+        app,
+        "/api/v1/diary/summary?from=2026-01-01&to=2026-12-19&medium=cinema",
+        Some(&token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{json}");
+    assert_eq!(json["totals"]["watchings"], 2);
+    assert_eq!(json["totals"]["distinct_movies"], 2);
+    assert_eq!(json["granularity"], "month");
+    assert_eq!(json["series"].as_array().unwrap().len(), 12);
+    assert_eq!(json["by_medium"][0]["medium"], "cinema");
+    assert_eq!(json["comparison"]["from"], "2025-01-01");
+    assert_eq!(json["comparison"]["to"], "2025-12-19");
+    assert_eq!(json["comparison"]["totals"]["watchings"], 1);
+}
+
+#[tokio::test]
+async fn diary_summary_breaks_down_every_medium_including_unspecified() {
+    let (app, _, token) = diary_summary_fixture().await;
+    let (_, json) = get_json(
+        app,
+        "/api/v1/diary/summary?from=2026-01-01&to=2026-12-31",
+        Some(&token),
+    )
+    .await;
+    let by: Vec<(String, u64)> = json["by_medium"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| {
+            (
+                m["medium"].as_str().unwrap().to_string(),
+                m["watchings"].as_u64().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(by.len(), 8);
+    assert!(by.contains(&("unspecified".into(), 1)));
+    assert!(by.contains(&("media_server".into(), 1)));
+    assert_eq!(json["totals"]["watchings"], 4);
+    assert_eq!(json["totals"]["distinct_movies"], 3);
+}
+
+#[tokio::test]
+async fn diary_summary_requires_authentication() {
+    let (app, _, _) = diary_summary_fixture().await;
+    let (status, _) = get_json(app, "/api/v1/diary/summary", None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn diary_summary_rejects_unknown_medium() {
+    let (app, _, token) = diary_summary_fixture().await;
+    let (status, _) = get_json(app, "/api/v1/diary/summary?medium=vhs", Some(&token)).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}

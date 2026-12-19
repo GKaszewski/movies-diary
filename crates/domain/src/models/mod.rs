@@ -10,6 +10,7 @@ pub mod stats;
 mod user;
 
 pub mod collections;
+pub mod diary_summary;
 pub mod goal;
 pub mod import;
 pub mod import_profile;
@@ -25,6 +26,10 @@ pub mod watchlist;
 pub mod wrapup;
 
 pub use admin_user::*;
+pub use diary_summary::{
+    DiaryFilter, DiarySummary, Granularity, MediumCount, MediumTally, Period, SummaryBucket,
+    SummaryComparison, SummaryRow, Tally, UNSPECIFIED,
+};
 pub use enrichment::*;
 pub use federation::*;
 pub use feed::*;

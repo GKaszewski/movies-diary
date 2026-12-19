@@ -6,6 +6,8 @@ mod delete_review_test;
 mod edit_review_test;
 #[path = "diary/get_activity_feed_test.rs"]
 mod get_activity_feed_test;
+#[path = "diary/get_diary_summary_test.rs"]
+mod get_diary_summary_test;
 #[path = "diary/get_diary_test.rs"]
 mod get_diary_test;
 #[path = "diary/get_movie_social_page_test.rs"]

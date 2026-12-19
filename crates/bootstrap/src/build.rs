@@ -9,7 +9,7 @@ use application::deps::{
 };
 use application::diary::deps::{
     DeleteReviewDeps, EditReviewDeps, ExportDiaryDeps, GetActivityFeedDeps, GetDiaryDeps,
-    GetMovieSocialPageDeps, GetReviewHistoryDeps, GetUserFeedDeps,
+    GetDiarySummaryDeps, GetMovieSocialPageDeps, GetReviewHistoryDeps, GetUserFeedDeps,
 };
 use application::goals::deps::{GoalCommandDeps, GoalQueryDeps};
 use application::images::deps::GetImageDeps;
@@ -129,6 +129,9 @@ pub fn build_deps(
                 diary: repos.diary.clone(),
             },
             get_diary: GetDiaryDeps {
+                diary: repos.diary.clone(),
+            },
+            get_diary_summary: GetDiarySummaryDeps {
                 diary: repos.diary.clone(),
             },
             get_review_history: GetReviewHistoryDeps {

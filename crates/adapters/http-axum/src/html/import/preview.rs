@@ -1,5 +1,5 @@
 use crate::html::helpers::encode_domain_error;
-use crate::html::mappers::import::annotated_to_preview_row;
+use crate::html::mappers::import::{PREVIEW_HEADERS, annotated_to_preview_row};
 use crate::html::render::render_page;
 use crate::html::templates::{ImportPreviewRow, ImportPreviewTemplate};
 use crate::{extractors::RequiredCookieUser, html::csrf::CsrfToken, state::AppState};
@@ -54,7 +54,7 @@ pub async fn get_preview_page(
     render_page(ImportPreviewTemplate {
         ctx: &ctx,
         session_id: &session_id_str,
-        columns: &preview.columns,
+        columns: &PREVIEW_HEADERS,
         rows: &rows,
     })
     .into_response()

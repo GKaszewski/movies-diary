@@ -8,7 +8,7 @@ use crate::auth::deps::{
 };
 use crate::diary::deps::{
     DeleteReviewDeps, EditReviewDeps, ExportDiaryDeps, GetActivityFeedDeps, GetDiaryDeps,
-    GetMovieSocialPageDeps, GetReviewHistoryDeps, GetUserFeedDeps,
+    GetDiarySummaryDeps, GetMovieSocialPageDeps, GetReviewHistoryDeps, GetUserFeedDeps,
 };
 use crate::goals::deps::{GoalCommandDeps, GoalQueryDeps};
 use crate::images::deps::GetImageDeps;
@@ -66,6 +66,7 @@ pub struct DiaryGroup {
     pub get_activity_feed: GetActivityFeedDeps,
     pub get_user_feed: GetUserFeedDeps,
     pub get_diary: GetDiaryDeps,
+    pub get_diary_summary: GetDiarySummaryDeps,
     pub get_review_history: GetReviewHistoryDeps,
     pub export_diary: ExportDiaryDeps,
 }

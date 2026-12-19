@@ -5,6 +5,7 @@ pub mod edit_review;
 pub mod export_diary;
 pub mod get_activity_feed;
 pub mod get_diary;
+pub mod get_diary_summary;
 pub mod get_movie_social_page;
 pub mod get_review_history;
 pub mod get_user_feed;

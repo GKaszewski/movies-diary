@@ -38,6 +38,10 @@ pub struct GetDiaryDeps {
     pub diary: Arc<dyn DiaryQuery>,
 }
 
+pub struct GetDiarySummaryDeps {
+    pub diary: Arc<dyn DiaryQuery>,
+}
+
 pub struct GetReviewHistoryDeps {
     pub diary: Arc<dyn DiaryQuery>,
 }

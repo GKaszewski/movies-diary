@@ -2,7 +2,7 @@ use async_trait::async_trait;
 use domain::{
     errors::DomainError,
     models::{
-        DiaryEntry, DiaryFilter, FeedEntry, MovieStats, ReviewHistory,
+        DiaryEntry, DiaryFilter, DiaryPageQuery, FeedEntry, MovieStats, ReviewHistory, SummaryRow,
         collections::{PageParams, Paginated},
     },
     ports::DiaryQuery,
@@ -19,45 +19,17 @@ use crate::repositories::review::rows::ReviewRow;
 impl DiaryQuery for SqliteDiaryRepository {
     async fn query_diary(
         &self,
-        filter: &DiaryFilter,
+        filter: &DiaryPageQuery,
     ) -> Result<Paginated<DiaryEntry>, DomainError> {
-        let limit = filter.page.limit as i64;
-        let offset = filter.page.offset as i64;
-
-        let (total, rows) = match (&filter.movie_id, &filter.user_id) {
-            (None, None) => tokio::try_join!(
-                self.count_diary_entries(None),
-                self.fetch_all_diary_rows(&filter.sort_by, limit, offset)
-            )?,
-            (Some(id), None) => {
-                let id_str = id.value().to_string();
-                tokio::try_join!(
-                    self.count_diary_entries(Some(id_str.as_str())),
-                    self.fetch_movie_diary_rows(&id_str, &filter.sort_by, limit, offset)
-                )?
-            }
-            (None, Some(uid)) => {
-                let uid_str = uid.value().to_string();
-                let search = filter.search.as_deref();
-                let inc = filter.include_remote;
-                tokio::try_join!(
-                    self.count_user_diary_entries(&uid_str, search, inc),
-                    self.fetch_user_diary_rows(
-                        &uid_str,
-                        &filter.sort_by,
-                        search,
-                        inc,
-                        limit,
-                        offset
-                    )
-                )?
-            }
-            (Some(_), Some(_)) => {
-                return Err(DomainError::ValidationError(
-                    "Combined movie_id + user_id filter not supported".into(),
-                ));
-            }
-        };
+        if filter.movie_id.is_some() && filter.user_id.is_some() {
+            return Err(DomainError::ValidationError(
+                "Combined movie_id + user_id filter not supported".into(),
+            ));
+        }
+        let (total, rows) = tokio::try_join!(
+            self.count_diary_entries(filter),
+            self.fetch_diary_rows(filter)
+        )?;
 
         let items = rows
             .into_iter()
@@ -70,6 +42,33 @@ impl DiaryQuery for SqliteDiaryRepository {
             limit: filter.page.limit,
             offset: filter.page.offset,
         })
+    }
+
+    async fn summary_rows(
+        &self,
+        user_id: &UserId,
+        filter: &DiaryFilter,
+    ) -> Result<Vec<SummaryRow>, DomainError> {
+        let mut qb = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
+            "SELECT r.movie_id, r.watched_at, r.watch_medium FROM reviews r WHERE r.remote_actor_url IS NULL AND r.user_id = ",
+        );
+        qb.push_bind(user_id.value().to_string());
+        super::push_diary_filter(&mut qb, filter);
+        qb.push(" ORDER BY r.watched_at ASC");
+        let rows: Vec<(String, String, Option<String>)> = qb
+            .build_query_as()
+            .fetch_all(&self.pool)
+            .await
+            .map_err(crate::shared::map_sqlx_error)?;
+        rows.into_iter()
+            .map(|(movie_id, watched_at, medium)| {
+                Ok(SummaryRow {
+                    movie_id: crate::shared::parse_uuid(&movie_id)?,
+                    watched_on: crate::shared::parse_datetime(&watched_at)?.date(),
+                    medium: medium.as_deref().map(str::parse).transpose()?,
+                })
+            })
+            .collect()
     }
 
     async fn query_activity_feed(

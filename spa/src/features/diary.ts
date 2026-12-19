@@ -18,6 +18,10 @@ export const diaryQueryParamsSchema = z.object({
   sort_by: z.string().optional(),
   movie_id: z.string().uuid().optional(),
   user_id: z.string().uuid().optional(),
+  /** Diary Filter: inclusive Period bounds (YYYY-MM-DD) and comma-separated Watch Mediums. */
+  from: z.string().optional(),
+  to: z.string().optional(),
+  medium: z.string().optional(),
 })
 export type DiaryQueryParams = z.infer<typeof diaryQueryParamsSchema>
 
@@ -101,8 +105,44 @@ export function exportDiary(params?: ExportQueryParams) {
   return get<Blob>("/diary/export", params)
 }
 
+const tallySchema = z.object({ watchings: z.number(), distinct_movies: z.number() })
+const mediumTallySchema = tallySchema.extend({ medium: z.string(), share: z.number() })
+
+export const diarySummarySchema = z.object({
+  from: z.string().nullable().optional(),
+  to: z.string().nullable().optional(),
+  mediums: z.array(z.string()),
+  totals: tallySchema,
+  by_medium: z.array(mediumTallySchema),
+  granularity: z.enum(["day", "week", "month", "year"]).nullable().optional(),
+  series: z.array(
+    z.object({
+      start: z.string(),
+      end: z.string(),
+      watchings: z.number(),
+      by_medium: z.array(z.object({ medium: z.string(), watchings: z.number() })),
+    }),
+  ),
+  comparison: z
+    .object({
+      from: z.string(),
+      to: z.string(),
+      totals: tallySchema,
+      by_medium: z.array(mediumTallySchema),
+    })
+    .nullable()
+    .optional(),
+})
+export type DiarySummary = z.infer<typeof diarySummarySchema>
+export type DiaryFilterParams = Pick<DiaryQueryParams, "from" | "to" | "medium">
+
+function getDiarySummary(params: DiaryFilterParams) {
+  return get<DiarySummary>("/diary/summary", params)
+}
+
 export const diaryKeys = {
   all: ["diary"] as const,
+  summary: (params: DiaryFilterParams) => [...diaryKeys.all, "summary", params] as const,
   list: (params?: Partial<DiaryQueryParams>) => [...diaryKeys.all, "list", params] as const,
   infinite: (params?: Partial<DiaryQueryParams>) => [...diaryKeys.all, "infinite", params] as const,
   feed: (params?: ActivityFeedQueryParams) =>
@@ -113,6 +153,14 @@ export function useDiary(params?: DiaryQueryParams) {
   return useQuery({
     queryKey: diaryKeys.list(params),
     queryFn: () => getDiary(params),
+  })
+}
+
+export function useDiarySummary(params: DiaryFilterParams, enabled = true) {
+  return useQuery({
+    queryKey: diaryKeys.summary(params),
+    queryFn: () => getDiarySummary(params),
+    enabled,
   })
 }
 

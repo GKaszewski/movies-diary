@@ -1,7 +1,7 @@
 pub mod authorize_admin;
 pub mod commands;
 pub mod deps;
-mod diary_filter;
+mod diary_page_query;
 pub mod get_current_profile;
 pub mod get_federated_profile;
 pub mod get_federated_profile_stats;

@@ -17,6 +17,7 @@ pub async fn get_feed(State(state): State<AppState>) -> Result<impl IntoResponse
         sort_by: Some(ReviewSortBy::Descending),
         movie_id: None,
         user_id: None,
+        filter: Default::default(),
     };
     let page = get_diary::execute(&state.app_ctx.deps.diary.get_diary, query).await?;
     let xml = state

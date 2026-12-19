@@ -48,6 +48,9 @@ pub struct PreviewRowData {
     pub rating: Option<String>,
     pub watched_at: Option<String>,
     pub comment: Option<String>,
+    /// Watch Medium wire name; absent when Unspecified.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub watch_medium: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]

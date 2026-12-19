@@ -8,11 +8,11 @@ use uuid::Uuid;
 use crate::{
     errors::DomainError,
     models::{
-        AnnotatedRow, DiaryEntry, DiaryFilter, ExternalPersonId, FeedEntry, FeedSortBy,
-        FieldMapping, FileFormat, FollowingFilter, GeneratedToken, ImportError, ImportRow,
-        MetadataSearchCriteria, Movie, MovieProfile, MovieStats, ParsedFile, Person, PersonCredits,
-        PersonId, Review, ReviewHistory, RowResult, SearchQuery, SearchResults, UserStats,
-        UserTrends,
+        AnnotatedRow, DiaryEntry, DiaryFilter, DiaryPageQuery, ExternalPersonId, FeedEntry,
+        FeedSortBy, FieldMapping, FileFormat, FollowingFilter, GeneratedToken, ImportError,
+        ImportRow, MetadataSearchCriteria, Movie, MovieProfile, MovieStats, ParsedFile, Person,
+        PersonCredits, PersonId, Review, ReviewHistory, RowResult, SearchQuery, SearchResults,
+        SummaryRow, UserStats, UserTrends,
         collections::{PageParams, Paginated},
     },
     ports::{
@@ -86,6 +86,7 @@ impl MetadataClient for FakeMetadataClient {
 pub struct FakeDiaryQuery {
     histories: Mutex<HashMap<Uuid, (Movie, Vec<Review>)>>,
     diary_page: Mutex<Option<Paginated<DiaryEntry>>>,
+    summary_rows: Mutex<Vec<(Uuid, SummaryRow)>>,
 }
 
 impl FakeDiaryQuery {
@@ -93,6 +94,7 @@ impl FakeDiaryQuery {
         Arc::new(Self {
             histories: Mutex::new(HashMap::new()),
             diary_page: Mutex::new(None),
+            summary_rows: Mutex::new(Vec::new()),
         })
     }
 
@@ -106,13 +108,18 @@ impl FakeDiaryQuery {
     pub fn set_diary_page(&self, page: Paginated<DiaryEntry>) {
         *self.diary_page.lock().unwrap() = Some(page);
     }
+
+    /// Seeds one of `user_id`'s watchings for `summary_rows`.
+    pub fn seed_summary_row(&self, user_id: Uuid, row: SummaryRow) {
+        self.summary_rows.lock().unwrap().push((user_id, row));
+    }
 }
 
 #[async_trait]
 impl DiaryQuery for FakeDiaryQuery {
     async fn query_diary(
         &self,
-        _filter: &DiaryFilter,
+        _filter: &DiaryPageQuery,
     ) -> Result<Paginated<DiaryEntry>, DomainError> {
         Ok(self
             .diary_page
@@ -125,6 +132,29 @@ impl DiaryQuery for FakeDiaryQuery {
                 limit: 10,
                 offset: 0,
             }))
+    }
+
+    async fn summary_rows(
+        &self,
+        user_id: &UserId,
+        filter: &DiaryFilter,
+    ) -> Result<Vec<SummaryRow>, DomainError> {
+        let p = filter.period;
+        let mut rows: Vec<SummaryRow> = self
+            .summary_rows
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(u, r)| {
+                *u == user_id.value()
+                    && p.from().is_none_or(|f| r.watched_on >= f)
+                    && p.to().is_none_or(|t| r.watched_on <= t)
+                    && (filter.mediums.is_empty() || filter.mediums.contains(&r.medium))
+            })
+            .map(|(_, r)| r.clone())
+            .collect();
+        rows.sort_by_key(|r| r.watched_on);
+        Ok(rows)
     }
 
     async fn query_activity_feed(

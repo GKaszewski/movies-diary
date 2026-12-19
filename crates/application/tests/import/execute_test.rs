@@ -24,6 +24,7 @@ fn make_session_with_rows(user_id: UserId) -> ImportSession {
                 external_metadata_id: None,
                 director: None,
                 comment: None,
+                watch_medium: None,
             }),
             is_duplicate: false,
         },
@@ -36,6 +37,7 @@ fn make_session_with_rows(user_id: UserId) -> ImportSession {
                 external_metadata_id: None,
                 director: None,
                 comment: None,
+                watch_medium: None,
             }),
             is_duplicate: false,
         },
@@ -131,6 +133,7 @@ async fn handles_datetime_format() {
             external_metadata_id: None,
             director: None,
             comment: None,
+            watch_medium: None,
         }),
         is_duplicate: false,
     }]);
@@ -165,6 +168,7 @@ async fn fails_on_invalid_rating() {
             external_metadata_id: None,
             director: None,
             comment: None,
+            watch_medium: None,
         }),
         is_duplicate: false,
     }]);
@@ -199,6 +203,7 @@ async fn fails_on_missing_watched_at() {
             external_metadata_id: None,
             director: None,
             comment: None,
+            watch_medium: None,
         }),
         is_duplicate: false,
     }]);
@@ -233,6 +238,7 @@ async fn imports_row_with_external_metadata_id() {
             external_metadata_id: Some("tt9999999".into()),
             director: None,
             comment: None,
+            watch_medium: None,
         }),
         is_duplicate: false,
     }]);
@@ -267,6 +273,7 @@ async fn imports_row_with_director_and_comment() {
             external_metadata_id: None,
             director: Some("John Director".into()),
             comment: Some("A great film".into()),
+            watch_medium: None,
         }),
         is_duplicate: false,
     }]);
@@ -301,6 +308,7 @@ async fn handles_space_separated_datetime_format() {
             external_metadata_id: None,
             director: None,
             comment: None,
+            watch_medium: None,
         }),
         is_duplicate: false,
     }]);
@@ -366,6 +374,7 @@ async fn fails_on_missing_rating() {
             external_metadata_id: None,
             director: None,
             comment: None,
+            watch_medium: None,
         }),
         is_duplicate: false,
     }]);
@@ -401,6 +410,7 @@ async fn fails_on_unparseable_date() {
             external_metadata_id: None,
             director: None,
             comment: None,
+            watch_medium: None,
         }),
         is_duplicate: false,
     }]);
@@ -436,6 +446,7 @@ async fn imports_row_without_release_year() {
             external_metadata_id: None,
             director: None,
             comment: None,
+            watch_medium: None,
         }),
         is_duplicate: false,
     }]);
@@ -495,6 +506,7 @@ async fn imports_more_rows_than_concurrency_limit() {
                 external_metadata_id: None,
                 director: None,
                 comment: None,
+                watch_medium: None,
             }),
             is_duplicate: false,
         })
@@ -524,4 +536,49 @@ async fn imports_more_rows_than_concurrency_limit() {
     assert_eq!(result.imported, 15);
     assert_eq!(result.skipped_duplicates, 0);
     assert!(result.failed.is_empty());
+}
+
+struct RecordingReviewLogger(std::sync::Mutex<Vec<Option<domain::value_objects::WatchMedium>>>);
+
+#[async_trait::async_trait]
+impl application::ports::ReviewLogger for RecordingReviewLogger {
+    async fn log_review(
+        &self,
+        cmd: application::diary::commands::LogReviewCommand,
+    ) -> Result<application::diary::logged_review::LoggedReview, domain::errors::DomainError> {
+        self.0.lock().unwrap().push(cmd.watch_medium);
+        NoopReviewLogger.log_review(cmd).await
+    }
+}
+
+#[tokio::test]
+async fn carries_watch_medium_into_the_logged_review() {
+    let sessions = InMemoryStore::new();
+    let uid = Uuid::new_v4();
+    let mut session = ImportSession::new(UserId::from_uuid(uid));
+    let sid = session.id.clone();
+    session.row_results = Some(vec![AnnotatedRow {
+        result: RowResult::Valid(domain::models::ImportRow {
+            title: Some("Heat".into()),
+            rating: Some("4".into()),
+            watched_at: Some("2026-03-01".into()),
+            watch_medium: Some(domain::value_objects::WatchMedium::Cinema),
+            ..Default::default()
+        }),
+        is_duplicate: false,
+    }]);
+    sessions.create(&session).await.unwrap();
+    let logger = Arc::new(RecordingReviewLogger(Default::default()));
+    let deps = ExecuteImportDeps {
+        import_session: Arc::clone(&sessions) as _,
+        review_logger: logger.clone(),
+    };
+
+    let result = execute::execute(&deps, execute_import_command(uid, sid.value()))
+        .await
+        .unwrap();
+
+    assert_eq!(result.imported, 1);
+    let logged = logger.0.lock().unwrap();
+    assert_eq!(logged[0], Some(domain::value_objects::WatchMedium::Cinema));
 }

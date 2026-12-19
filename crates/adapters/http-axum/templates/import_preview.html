@@ -22,7 +22,12 @@
           <input type="checkbox" name="confirmed" value="{{ row.index }}" checked>
           {% endmatch %}
         </td>
+        {% match row.status %}
+        {% when ImportRowStatus::Invalid with (_e) %}
+        {% for cell in row.cells %}<td colspan="{{ columns.len() }}">{{ cell }}</td>{% endfor %}
+        {% else %}
         {% for cell in row.cells %}<td>{{ cell }}</td>{% endfor %}
+        {% endmatch %}
         <td>
           {% match row.status %}
           {% when ImportRowStatus::Valid %}&#10003;

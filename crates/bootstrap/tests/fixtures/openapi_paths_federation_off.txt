@@ -11,6 +11,7 @@ GET /api/v1/admin/moderation-log
 GET /api/v1/admin/users
 GET /api/v1/diary
 GET /api/v1/diary/export
+GET /api/v1/diary/summary
 GET /api/v1/goals
 GET /api/v1/import/profiles
 GET /api/v1/import/sessions/{id}

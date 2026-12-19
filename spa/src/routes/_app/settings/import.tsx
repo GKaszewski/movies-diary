@@ -33,6 +33,7 @@ import {
   useSaveImportProfile,
   useDeleteImportProfile,
 } from "@/features/imports"
+import { WatchMediumBadge } from "@/components/watch-medium-badge"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import type { SessionCreatedResponse } from "@/features/imports"
 
@@ -52,6 +53,7 @@ function ImportPage() {
     { value: "watched_at", label: t("import.fieldWatchedAt") },
     { value: "comment", label: t("import.fieldComment") },
     { value: "external_metadata_id", label: t("import.fieldExternalId") },
+    { value: "watch_medium", label: t("import.fieldWatchMedium") },
     { value: "skip", label: t("import.fieldSkip") },
   ]
 
@@ -417,6 +419,7 @@ function ConfirmStep({
                 <TableHead className="text-xs">{t("import.fieldDirector")}</TableHead>
                 <TableHead className="text-xs">{t("import.fieldRating")}</TableHead>
                 <TableHead className="text-xs">{t("import.watched")}</TableHead>
+                <TableHead className="text-xs">{t("import.fieldWatchMedium")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -432,6 +435,9 @@ function ConfirmStep({
                   <TableCell className="max-w-24 truncate text-xs">{row.director}</TableCell>
                   <TableCell className="text-xs">{row.rating}</TableCell>
                   <TableCell className="text-xs">{row.watched_at}</TableCell>
+                  <TableCell className="text-xs">
+                    {row.watch_medium && <WatchMediumBadge medium={row.watch_medium} />}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
