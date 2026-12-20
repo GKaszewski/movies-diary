@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router"
 import { useCallback, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Bar, BarChart, XAxis, YAxis } from "recharts"
-import { Globe, Search, User } from "lucide-react"
+import { ChevronRight, Globe, Search, User } from "lucide-react"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -21,9 +21,27 @@ import { DiaryCalendar } from "@/components/diary-calendar"
 import type { DiaryEntryDto } from "@/lib/api/common"
 import { AdminReviewMenu } from "@/components/admin-review-menu"
 import { tmdbProfileUrl } from "@/lib/api/client"
+import { cn } from "@/lib/utils"
+import { DiaryFilterBar } from "@/components/diary-filter-bar"
+import { DiaryFilterChips } from "@/components/diary-filter-chips"
+import {
+  periodSearch,
+  searchPeriod,
+  toFilterParams,
+  type DiaryFilterSearch,
+} from "@/lib/diary-filter-search"
 import type { UserProfileResponse } from "@/features/users"
 
+export function hasDrilldown(f?: DiaryFilterSearch) {
+  return !!f && (!!f.genre || !!f.person)
+}
+
 type ProfileViewProps = {
+  /** The profile diary tab's Diary Filter (from the route's search params). */
+  diaryFilter?: DiaryFilterSearch
+  onDiaryFilterChange?: (next: DiaryFilterSearch) => void
+  /** Overrides where a Profile Stats row leads (e.g. your own Diary page). */
+  onOpenStat?: (filter: DiaryFilterSearch) => void
   data: UserProfileResponse
   actions?: React.ReactNode
   headerRight?: React.ReactNode
@@ -46,10 +64,23 @@ export function ProfileView({
   isFederated,
   bio,
   handle,
+  diaryFilter,
+  onDiaryFilterChange,
+  onOpenStat,
 }: ProfileViewProps) {
   const { t } = useTranslation()
   const initial = (data.username || "?")[0]?.toUpperCase() ?? "?"
   const avatar = data.avatar_url
+
+  const [tab, setTab] = useState("recent")
+  const filtering = hasDrilldown(diaryFilter) || !!diaryFilter?.from || !!diaryFilter?.to || !!diaryFilter?.medium
+  // Opening a stat: let the route decide where the diary lives; by default show
+  // this profile's own diary tab.
+  const openStat = (filter: DiaryFilterSearch) => {
+    if (onOpenStat) return onOpenStat(filter)
+    onDiaryFilterChange?.(filter)
+    setTab("recent")
+  }
 
   const profileTabs = [
     { value: "recent", label: t("profile.recent") },
@@ -116,7 +147,8 @@ export function ProfileView({
 
       <SwipeTabs
         tabs={profileTabs}
-        defaultValue="recent"
+        value={tab}
+        onValueChange={setTab}
         tabsListClassName="w-full"
       >
         {(tab) => (
@@ -129,6 +161,8 @@ export function ProfileView({
                 authorName={data.display_name ?? data.username}
                 isFederated={!!isFederated}
                 search={search}
+                diaryFilter={filtering ? diaryFilter : undefined}
+                onDiaryFilterChange={onDiaryFilterChange}
               />
             )}
             {tab === "top_rated" && (
@@ -142,7 +176,9 @@ export function ProfileView({
               />
             )}
             {tab === "calendar" && <CalendarTab userId={userId} />}
-            {tab === "trends" && <TrendsView data={data} />}
+            {tab === "trends" && (
+              <TrendsView data={data} onOpen={onDiaryFilterChange || onOpenStat ? openStat : undefined} />
+            )}
           </>
         )}
       </SwipeTabs>
@@ -165,12 +201,45 @@ type DiaryTabProps = {
   authorName: string
   isFederated: boolean
   search?: string
+  diaryFilter?: DiaryFilterSearch
+  onDiaryFilterChange?: (next: DiaryFilterSearch) => void
 }
 
-function DiaryTab({ sortBy, userId, authorName, isFederated, search }: DiaryTabProps) {
+function DiaryTab({
+  sortBy,
+  userId,
+  authorName,
+  isFederated,
+  search,
+  diaryFilter,
+  onDiaryFilterChange,
+}: DiaryTabProps) {
   const { t } = useTranslation()
-  const { data, isPending, hasNextPage, isFetchingNextPage, fetchNextPage } =
-    useInfiniteDiary({ sort_by: sortBy, user_id: userId })
+  const period = diaryFilter ? searchPeriod(diaryFilter, "all_time") : {}
+  const { data, isPending, hasNextPage, isFetchingNextPage, fetchNextPage } = useInfiniteDiary({
+    sort_by: sortBy,
+    user_id: userId,
+    ...(diaryFilter ? toFilterParams(diaryFilter, period) : {}),
+  })
+  const filterControls = diaryFilter && onDiaryFilterChange && (
+    <div className="mb-3 space-y-2">
+      <DiaryFilterBar
+        period={period}
+        mediums={diaryFilter.medium ? diaryFilter.medium.split(",") : []}
+        onPeriodChange={(next) => onDiaryFilterChange({ ...diaryFilter, ...periodSearch(next) })}
+        onMediumsChange={(next) =>
+          onDiaryFilterChange({ ...diaryFilter, medium: next.length ? next.join(",") : undefined })
+        }
+      />
+      <DiaryFilterChips
+        search={diaryFilter}
+        onClearGenre={() => onDiaryFilterChange({ ...diaryFilter, genre: undefined })}
+        onClearPerson={() =>
+          onDiaryFilterChange({ ...diaryFilter, person: undefined, role: undefined, name: undefined })
+        }
+      />
+    </div>
+  )
   const items = data?.pages.flatMap((p) => p.items) ?? []
   const filtered = search
     ? items.filter((e) =>
@@ -180,11 +249,24 @@ function DiaryTab({ sortBy, userId, authorName, isFederated, search }: DiaryTabP
   const loadMore = useCallback(() => fetchNextPage(), [fetchNextPage])
   const [detailEntry, setDetailEntry] = useState<DiaryEntryDto | null>(null)
 
-  if (isPending) return <Skeleton className="h-40 w-full rounded-xl" />
-  if (!filtered.length) return <EmptyState icon={User} title={t("profile.noEntries")} />
+  if (isPending)
+    return (
+      <>
+        {filterControls}
+        <Skeleton className="h-40 w-full rounded-xl" />
+      </>
+    )
+  if (!filtered.length)
+    return (
+      <>
+        {filterControls}
+        <EmptyState icon={User} title={t("profile.noEntries")} />
+      </>
+    )
 
   return (
     <>
+      {filterControls}
       <VirtualList
         items={filtered}
         estimateSize={52}
@@ -259,13 +341,62 @@ const trendChartConfig = {
   count: { label: "Movies", color: "var(--primary)" },
 } satisfies ChartConfig
 
+/** One clickable Profile Stats row; opens the owner's diary under `filter`. */
+function StatRow({
+  onOpen,
+  avatar,
+  label,
+  icon,
+  count,
+}: {
+  onOpen?: () => void
+  avatar?: { name: string; path?: string | null }
+  label: string
+  icon?: React.ReactNode
+  count: number
+}) {
+  const { t } = useTranslation()
+  const content = (
+    <>
+      {avatar && (
+        <Avatar size="sm">
+          {avatar.path && <AvatarImage src={tmdbProfileUrl(avatar.path)} />}
+          <AvatarFallback>{avatar.name[0]}</AvatarFallback>
+        </Avatar>
+      )}
+      <span className="flex flex-1 items-center gap-2 truncate text-left text-sm">
+        {icon}
+        {label}
+      </span>
+      <span className="text-xs text-muted-foreground">{t("common.films", { count })}</span>
+      {onOpen && <ChevronRight className="size-4 text-muted-foreground" />}
+    </>
+  )
+  const className = cn(
+    "-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2",
+    avatar ? "py-1.5" : "py-1",
+  )
+  if (!onOpen) return <div className={className}>{content}</div>
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={cn(className, "transition-colors hover:bg-white/5 focus-visible:bg-white/10 focus-visible:outline-none")}
+    >
+      {content}
+    </button>
+  )
+}
+
 function TrendsView({
   data,
+  onOpen,
 }: {
+  onOpen?: (filter: DiaryFilterSearch) => void
   data: {
     trends?: {
-      top_directors: { director: string; count: number }[]
-      top_actors?: { name: string; profile_path?: string; movie_count: number; score: number }[]
+      top_directors: { tmdb_person_id: number; director: string; profile_path?: string | null; count: number }[]
+      top_actors?: { tmdb_person_id: number; name: string; profile_path?: string; movie_count: number; score: number }[]
       monthly_ratings: {
         month_label: string
         avg_rating: number
@@ -278,6 +409,7 @@ function TrendsView({
   }
 }) {
   const { t } = useTranslation()
+  const open = (filter: DiaryFilterSearch) => (onOpen ? () => onOpen(filter) : undefined)
 
   if (!data.trends) return <EmptyState icon={User} title={t("profile.noTrends")} />
 
@@ -290,15 +422,13 @@ function TrendsView({
           </CardHeader>
           <CardContent>
             {data.trends.top_directors.map((d) => (
-              <div
-                key={d.director}
-                className="flex items-center justify-between py-1 text-sm"
-              >
-                <span>{d.director}</span>
-                <span className="text-xs text-muted-foreground">
-                  {t("common.films", { count: d.count })}
-                </span>
-              </div>
+              <StatRow
+                key={d.tmdb_person_id}
+                avatar={{ name: d.director, path: d.profile_path }}
+                label={d.director}
+                count={d.count}
+                onOpen={open({ person: String(d.tmdb_person_id), role: "director", name: d.director, all: true })}
+              />
             ))}
           </CardContent>
         </Card>
@@ -311,21 +441,13 @@ function TrendsView({
           </CardHeader>
           <CardContent>
             {data.trends.top_actors.map((a) => (
-              <div
-                key={a.name}
-                className="flex items-center gap-3 py-1.5"
-              >
-                <Avatar size="sm">
-                  {a.profile_path && (
-                    <AvatarImage src={tmdbProfileUrl(a.profile_path)} />
-                  )}
-                  <AvatarFallback>{a.name[0]}</AvatarFallback>
-                </Avatar>
-                <span className="flex-1 truncate text-sm">{a.name}</span>
-                <span className="text-xs text-muted-foreground">
-                  {t("common.films", { count: a.movie_count })}
-                </span>
-              </div>
+              <StatRow
+                key={a.tmdb_person_id}
+                avatar={{ name: a.name, path: a.profile_path }}
+                label={a.name}
+                count={a.movie_count}
+                onOpen={open({ person: String(a.tmdb_person_id), role: "cast", name: a.name, all: true })}
+              />
             ))}
           </CardContent>
         </Card>
@@ -338,10 +460,7 @@ function TrendsView({
           </CardHeader>
           <CardContent>
             {data.trends.top_genres.map((g) => (
-              <div key={g.genre} className="flex items-center justify-between py-1 text-sm">
-                <span>{g.genre}</span>
-                <span className="text-xs text-muted-foreground">{t("common.films", { count: g.count })}</span>
-              </div>
+              <StatRow key={g.genre} label={g.genre} count={g.count} onOpen={open({ genre: g.genre, all: true })} />
             ))}
           </CardContent>
         </Card>
@@ -368,13 +487,13 @@ function TrendsView({
               const def = WATCH_MEDIUMS.find((d) => d.value === wm.medium)
               const Icon = def?.icon
               return (
-                <div key={wm.medium} className="flex items-center justify-between py-1 text-sm">
-                  <span className="flex items-center gap-2">
-                    {Icon && <Icon className="size-4 text-muted-foreground" />}
-                    {def ? t(def.labelKey) : wm.medium}
-                  </span>
-                  <span className="text-xs text-muted-foreground">{t("common.films", { count: wm.count })}</span>
-                </div>
+                <StatRow
+                  key={wm.medium}
+                  icon={Icon && <Icon className="size-4 text-muted-foreground" />}
+                  label={def ? t(def.labelKey) : wm.medium}
+                  count={wm.count}
+                  onOpen={open({ medium: wm.medium, all: true })}
+                />
               )
             })}
           </CardContent>

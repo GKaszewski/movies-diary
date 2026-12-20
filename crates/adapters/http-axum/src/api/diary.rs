@@ -65,12 +65,16 @@ pub async fn get_diary_summary(
     user: AuthenticatedUser,
     Params(params): Params<DiarySummaryQueryParams>,
 ) -> Result<Json<DiarySummaryResponse>, ApiError> {
-    let filter = api_types::mappers::diary_filter_from_params(
-        params.from.as_deref(),
-        params.to.as_deref(),
-        params.medium.as_deref(),
-    )
-    .map_err(ApiError)?;
+    let filter =
+        api_types::mappers::diary_filter_from_params(api_types::mappers::DiaryFilterParams {
+            from: params.from.as_deref(),
+            to: params.to.as_deref(),
+            medium: params.medium.as_deref(),
+            genre: params.genre.as_deref(),
+            person: params.person.as_deref(),
+            role: params.role.as_deref(),
+        })
+        .map_err(ApiError)?;
     let summary = get_diary_summary::execute(
         &state.app_ctx.deps.diary.get_diary_summary,
         GetDiarySummaryQuery {

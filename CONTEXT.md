@@ -21,8 +21,12 @@ An inclusive span of calendar days that a Review's watched date falls in. Either
 _Avoid_: Date range, timeframe
 
 **Diary Filter**:
-A Period plus a set of Watch Mediums (possibly including Unspecified) that narrows a diary to the Diary Entries matching both. No mediums chosen means every medium.
+A Period plus a set of Watch Mediums (possibly including Unspecified), and optionally one Genre and one Person in a role (Director or Cast), that narrows a diary to the Diary Entries matching all of them. No mediums chosen means every medium.
 _Avoid_: Query, search
+
+**Profile Stats**:
+The ranked directors, actors, genres and watch mediums on a profile, each counted in distinct movies ("films"), never in watchings. Each row opens that profile's diary under the matching Diary Filter.
+_Avoid_: Trends, top lists
 
 **Diary Summary**:
 What a user's own diary amounts to under one Diary Filter: how many watchings and distinct movies, split by Watch Medium, over time, and against an earlier comparison Period. Private to its owner; counts are always shown, however small.

@@ -16,28 +16,19 @@ import { DiarySummaryCard } from "@/components/diary-summary-card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useAuth } from "@/components/auth-provider"
 import { useInfiniteDiary, useDeleteReview, useDiarySummary } from "@/features/diary"
-import { monthBounds, type PeriodBounds } from "@/lib/periods"
+import type { PeriodBounds } from "@/lib/periods"
+import { DiaryFilterChips } from "@/components/diary-filter-chips"
+import {
+  parseDiaryFilterSearch,
+  periodSearch,
+  searchPeriod,
+  toFilterParams,
+} from "@/lib/diary-filter-search"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import type { DiaryEntryDto } from "@/lib/api/common"
 
-type DiarySearch = {
-  from?: string
-  to?: string
-  /** Comma-separated Watch Mediums, `unspecified` included. */
-  medium?: string
-  /** Explicit all-time Period; without any bounds the Diary shows this month. */
-  all?: true
-}
-
-const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v)
-
 export const Route = createFileRoute("/_app/diary")({
-  validateSearch: (search: Record<string, unknown>): DiarySearch => ({
-    from: isDay(search.from) ? search.from : undefined,
-    to: isDay(search.to) ? search.to : undefined,
-    medium: typeof search.medium === "string" && search.medium ? search.medium : undefined,
-    all: search.all === true || search.all === "true" ? true : undefined,
-  }),
+  validateSearch: parseDiaryFilterSearch,
   component: DiaryPage,
 })
 
@@ -57,13 +48,9 @@ function DiaryPage() {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
 
-  const period: PeriodBounds = search.all
-    ? {}
-    : search.from || search.to
-      ? { from: search.from, to: search.to }
-      : monthBounds(new Date())
+  const period = searchPeriod(search, "this_month")
   const mediums = search.medium ? search.medium.split(",") : []
-  const filter = { ...period, medium: search.medium }
+  const filter = toFilterParams(search, period)
 
   const { data, isPending, hasNextPage, isFetchingNextPage, fetchNextPage } = useInfiniteDiary({
     sort_by: "desc",
@@ -88,14 +75,7 @@ function DiaryPage() {
   ])
 
   function setPeriod(next: PeriodBounds) {
-    navigate({
-      search: (prev) => ({
-        medium: prev.medium,
-        from: next.from,
-        to: next.to,
-        all: !next.from && !next.to ? true : undefined,
-      }),
-    })
+    navigate({ search: (prev) => ({ ...prev, ...periodSearch(next) }) })
   }
 
   function setMediums(next: string[]) {
@@ -111,6 +91,13 @@ function DiaryPage() {
         mediums={mediums}
         onPeriodChange={setPeriod}
         onMediumsChange={setMediums}
+      />
+      <DiaryFilterChips
+        search={search}
+        onClearGenre={() => navigate({ search: (prev) => ({ ...prev, genre: undefined }) })}
+        onClearPerson={() =>
+          navigate({ search: (prev) => ({ ...prev, person: undefined, role: undefined, name: undefined }) })
+        }
       />
 
       <DiarySummaryCard summary={summary.data} isPending={summary.isPending} />

@@ -44,12 +44,15 @@ export const monthlyRatingDtoSchema = z.object({
 export type MonthlyRatingDto = z.infer<typeof monthlyRatingDtoSchema>
 
 export const directorStatDtoSchema = z.object({
+  tmdb_person_id: z.number(),
   director: z.string(),
+  profile_path: z.string().nullable().optional(),
   count: z.number(),
 })
 export type DirectorStatDto = z.infer<typeof directorStatDtoSchema>
 
 export const actorStatDtoSchema = z.object({
+  tmdb_person_id: z.number(),
   name: z.string(),
   profile_path: z.string().optional(),
   movie_count: z.number(),

@@ -6,6 +6,7 @@ import { BackButton } from "@/components/back-button"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { ProfileView, ProfileSkeleton } from "@/components/profile-view"
+import { parseDiaryFilterSearch } from "@/lib/diary-filter-search"
 import { GoalCard } from "@/components/goal-card"
 import { useAuth, useIsAdmin } from "@/components/auth-provider"
 import { DeleteAccountDialog } from "@/components/delete-account-dialog"
@@ -22,12 +23,15 @@ type FollowButtonContent = {
 }
 
 export const Route = createFileRoute("/_app/users/$id")({
+  validateSearch: parseDiaryFilterSearch,
   component: UserProfilePage,
 })
 
 function UserProfilePage() {
   const { t } = useTranslation()
   const { id } = Route.useParams()
+  const diaryFilter = Route.useSearch()
+  const navigateSelf = Route.useNavigate()
   const { auth } = useAuth()
   const { data, isPending } = useUserProfile(id, { view: "trends" })
   const { data: relation } = useRelationship(data?.actor_url ?? undefined)
@@ -113,6 +117,8 @@ function UserProfilePage() {
       <ProfileView
         data={data}
         userId={id}
+        diaryFilter={diaryFilter}
+        onDiaryFilterChange={(next) => navigateSelf({ search: next })}
         search={data.is_federated ? undefined : search}
         onSearchChange={data.is_federated ? undefined : setSearch}
         isFederated={data.is_federated}

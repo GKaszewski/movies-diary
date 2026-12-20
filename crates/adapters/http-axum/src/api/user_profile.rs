@@ -251,7 +251,9 @@ fn trends_to_dto(t: domain::models::UserTrends) -> UserTrendsDto {
             .top_directors
             .into_iter()
             .map(|d| DirectorStatDto {
+                tmdb_person_id: d.tmdb_person_id,
                 director: d.director,
+                profile_path: d.profile_path,
                 count: d.count,
             })
             .collect(),
@@ -277,6 +279,7 @@ fn trends_to_dto(t: domain::models::UserTrends) -> UserTrendsDto {
             .top_actors
             .into_iter()
             .map(|a| ActorStatDto {
+                tmdb_person_id: a.tmdb_person_id,
                 name: a.name,
                 profile_path: a.profile_path,
                 movie_count: a.movie_count,

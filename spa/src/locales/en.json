@@ -537,7 +537,13 @@
       "last_year": "Last year",
       "last_12_months": "Last 12 months",
       "all_time": "All time"
-    }
+    },
+    "genre": "Genre",
+    "role": {
+      "director": "Director",
+      "cast": "Cast"
+    },
+    "remove": "Remove {{label}}"
   },
   "diarySummary": {
     "title": "Summary",

@@ -26,7 +26,10 @@ pub struct MonthlyRating {
 
 #[derive(Clone, Debug)]
 pub struct DirectorStat {
+    pub tmdb_person_id: u64,
     pub director: String,
+    pub profile_path: Option<String>,
+    /// Distinct movies directed, not watchings.
     pub count: i64,
 }
 

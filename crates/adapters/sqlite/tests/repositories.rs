@@ -22,5 +22,7 @@ mod review_repository_test;
 mod search_adapter_test;
 #[path = "repositories/social_repository_test.rs"]
 mod social_repository_test;
+#[path = "repositories/stats_repository_test.rs"]
+mod stats_repository_test;
 #[path = "repositories/user_repository_test.rs"]
 mod user_repository_test;

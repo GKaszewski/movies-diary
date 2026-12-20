@@ -267,11 +267,15 @@ impl LogReviewData {
 }
 
 pub fn to_diary_query(p: DiaryQueryParams) -> Result<GetDiaryQuery, DomainError> {
-    let filter = api_types::mappers::diary_filter_from_params(
-        p.from.as_deref(),
-        p.to.as_deref(),
-        p.medium.as_deref(),
-    )?;
+    let filter =
+        api_types::mappers::diary_filter_from_params(api_types::mappers::DiaryFilterParams {
+            from: p.from.as_deref(),
+            to: p.to.as_deref(),
+            medium: p.medium.as_deref(),
+            genre: p.genre.as_deref(),
+            person: p.person.as_deref(),
+            role: p.role.as_deref(),
+        })?;
     Ok(GetDiaryQuery {
         limit: p.limit,
         offset: p.offset,

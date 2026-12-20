@@ -119,24 +119,25 @@ impl StatsRepository for SqliteStatsRepository {
                 .bind(&uid)
                 .fetch_all(&self.pool),
                 sqlx::query_as::<_, DirectorCountRow>(
-                    "SELECT m.director,
-                        COUNT(*) AS count
+                    "SELECT mc.tmdb_person_id, MAX(mc.name) AS director,
+                        MAX(mc.profile_path) AS profile_path,
+                        COUNT(DISTINCT r.movie_id) AS count
                  FROM reviews r
-                 INNER JOIN movies m ON m.id = r.movie_id
-                 WHERE r.user_id = ? AND m.director IS NOT NULL
-                 GROUP BY m.director
-                 ORDER BY COUNT(*) DESC
+                 INNER JOIN movie_crew mc ON mc.movie_id = r.movie_id AND mc.job = 'Director'
+                 WHERE r.user_id = ?
+                 GROUP BY mc.tmdb_person_id
+                 ORDER BY count DESC, director ASC
                  LIMIT 5",
                 )
                 .bind(&uid)
                 .fetch_all(&self.pool),
                 sqlx::query_as::<_, GenreCountRow>(
-                    "SELECT mg.name AS genre, COUNT(*) AS count
+                    "SELECT mg.name AS genre, COUNT(DISTINCT r.movie_id) AS count
                  FROM reviews r
                  INNER JOIN movie_genres mg ON mg.movie_id = r.movie_id
                  WHERE r.user_id = ?
                  GROUP BY mg.name
-                 ORDER BY COUNT(*) DESC
+                 ORDER BY count DESC, genre ASC
                  LIMIT 5",
                 )
                 .bind(&uid)
@@ -151,11 +152,11 @@ impl StatsRepository for SqliteStatsRepository {
                 .bind(&uid)
                 .fetch_all(&self.pool),
                 sqlx::query_as::<_, WatchMediumCountRow>(
-                    "SELECT watch_medium, COUNT(*) AS count
+                    "SELECT watch_medium, COUNT(DISTINCT movie_id) AS count
                  FROM reviews
                  WHERE user_id = ? AND watch_medium IS NOT NULL
                  GROUP BY watch_medium
-                 ORDER BY COUNT(*) DESC",
+                 ORDER BY count DESC, watch_medium ASC",
                 )
                 .bind(&uid)
                 .fetch_all(&self.pool),
@@ -187,7 +188,9 @@ impl StatsRepository for SqliteStatsRepository {
         let top_directors = director_rows
             .into_iter()
             .map(|d| DirectorStat {
+                tmdb_person_id: d.tmdb_person_id as u64,
                 director: d.director,
+                profile_path: d.profile_path,
                 count: d.count,
             })
             .collect();

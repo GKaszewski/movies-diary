@@ -139,6 +139,11 @@ impl DiaryQuery for FakeDiaryQuery {
         user_id: &UserId,
         filter: &DiaryFilter,
     ) -> Result<Vec<SummaryRow>, DomainError> {
+        if filter.genre.is_some() || filter.person.is_some() {
+            return Err(DomainError::InfrastructureError(
+                "FakeDiaryQuery cannot filter by genre or person; use the SQLite adapter".into(),
+            ));
+        }
         let p = filter.period;
         let mut rows: Vec<SummaryRow> = self
             .summary_rows

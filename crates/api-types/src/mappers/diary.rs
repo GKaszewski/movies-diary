@@ -20,26 +20,36 @@ pub fn feed_entry_to_dto(e: &FeedEntry) -> FeedEntryDto {
 }
 
 use crate::{
-    DiarySummaryResponse, MediumCountDto, MediumTallyDto, SummaryBucketDto, SummaryComparisonDto,
-    TallyDto,
+    DiarySummaryResponse, MediumCountDto, MediumTallyDto, PersonFilterDto, SummaryBucketDto,
+    SummaryComparisonDto, TallyDto,
 };
 use domain::{
     errors::DomainError,
-    models::{DiaryFilter, DiarySummary, Granularity, MediumTally, Period, Tally},
+    models::{DiaryFilter, DiarySummary, Granularity, MediumTally, Period, PersonFilter, Tally},
     value_objects::WatchMedium,
 };
 
-/// Builds a Diary Filter from wire parameters (`YYYY-MM-DD` bounds and a
-/// comma-separated medium list).
-pub fn diary_filter_from_params(
-    from: Option<&str>,
-    to: Option<&str>,
-    medium: Option<&str>,
-) -> Result<DiaryFilter, DomainError> {
+/// A Diary Filter's wire parameters, shared by the diary list and summary.
+#[derive(Default)]
+pub struct DiaryFilterParams<'a> {
+    /// `YYYY-MM-DD`, inclusive.
+    pub from: Option<&'a str>,
+    pub to: Option<&'a str>,
+    /// Comma-separated Watch Mediums.
+    pub medium: Option<&'a str>,
+    pub genre: Option<&'a str>,
+    /// TMDB person id, with `role`.
+    pub person: Option<&'a str>,
+    pub role: Option<&'a str>,
+}
+
+pub fn diary_filter_from_params(p: DiaryFilterParams<'_>) -> Result<DiaryFilter, DomainError> {
     Ok(DiaryFilter::new(
-        Period::parse(from, to)?,
-        DiaryFilter::parse_mediums(medium.unwrap_or(""))?,
-    ))
+        Period::parse(p.from, p.to)?,
+        DiaryFilter::parse_mediums(p.medium.unwrap_or(""))?,
+    )
+    .with_genre(p.genre.map(str::to_string))
+    .with_person(PersonFilter::parse(p.person, p.role)?))
 }
 
 fn medium_str(m: Option<WatchMedium>) -> String {
@@ -72,6 +82,11 @@ pub fn diary_summary_to_dto(s: &DiarySummary) -> DiarySummaryResponse {
         from: s.filter.period.from().map(|d| d.to_string()),
         to: s.filter.period.to().map(|d| d.to_string()),
         mediums: s.filter.mediums.iter().map(|m| medium_str(*m)).collect(),
+        genre: s.filter.genre.clone(),
+        person: s.filter.person.map(|p| PersonFilterDto {
+            tmdb_person_id: p.tmdb_person_id,
+            role: p.role.as_str().to_string(),
+        }),
         totals: tally_dto(&s.totals),
         by_medium: medium_tallies(&s.by_medium),
         granularity: s.granularity.map(|g| {

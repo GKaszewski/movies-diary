@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router"
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { ChevronDown, ChevronRight, Lightbulb, Plus, Settings, Sparkles } from "lucide-react"
@@ -27,6 +27,7 @@ function ProfilePage() {
   })
 
   const [search, setSearch] = useState("")
+  const navigate = useNavigate()
 
   if (!auth) return null
   if (isPending) return <ProfileSkeleton />
@@ -44,6 +45,7 @@ function ProfilePage() {
       <ProfileView
         data={data}
         userId={auth.user_id}
+        onOpenStat={(filter) => navigate({ to: "/diary", search: filter })}
         search={search}
         onSearchChange={setSearch}
         bio={data.bio}

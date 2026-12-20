@@ -52,6 +52,12 @@ pub struct DiaryQueryParams {
     /// Comma-separated Watch Mediums; `unspecified` matches Reviews without one.
     #[param(example = "cinema,unspecified")]
     pub medium: Option<String>,
+    /// One genre name, e.g. `Science Fiction`.
+    pub genre: Option<String>,
+    /// TMDB person id; requires `role`.
+    pub person: Option<String>,
+    /// `director` or `cast`; requires `person`.
+    pub role: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, utoipa::IntoParams)]
@@ -64,6 +70,19 @@ pub struct DiarySummaryQueryParams {
     /// Comma-separated Watch Mediums; `unspecified` matches Reviews without one.
     #[param(example = "cinema,unspecified")]
     pub medium: Option<String>,
+    /// One genre name, e.g. `Science Fiction`.
+    pub genre: Option<String>,
+    /// TMDB person id; requires `role`.
+    pub person: Option<String>,
+    /// `director` or `cast`; requires `person`.
+    pub role: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct PersonFilterDto {
+    pub tmdb_person_id: u64,
+    /// `director` or `cast`.
+    pub role: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
@@ -112,6 +131,8 @@ pub struct DiarySummaryResponse {
     pub to: Option<String>,
     /// The mediums the summary is restricted to; empty means every medium.
     pub mediums: Vec<String>,
+    pub genre: Option<String>,
+    pub person: Option<PersonFilterDto>,
     pub totals: TallyDto,
     pub by_medium: Vec<MediumTallyDto>,
     /// `day`, `week` (ISO, Monday-first), `month` or `year`; absent when there is nothing to chart.

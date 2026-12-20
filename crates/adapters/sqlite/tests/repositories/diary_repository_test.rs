@@ -238,7 +238,9 @@ async fn feeds_hide_reviews_of_deleted_local_authors() {
 mod diary_filter {
     use chrono::NaiveDate;
     use domain::{
-        models::{DiaryFilter, DiaryPageQuery, Period, collections::PageParams},
+        models::{
+            DiaryFilter, DiaryPageQuery, Period, PersonFilter, PersonRole, collections::PageParams,
+        },
         ports::DiaryQuery,
         value_objects::{UserId, WatchMedium},
     };
@@ -272,6 +274,27 @@ mod diary_filter {
         .execute(&pool)
         .await
         .unwrap();
+        // Nolan (525) directs Inception and Interstellar, Villeneuve (137427)
+        // Dune; Michael Caine (3895) is in Inception and Interstellar's cast.
+        for sql in [
+            "INSERT INTO movie_crew (movie_id, tmdb_person_id, name, job, department) VALUES
+             ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 525, 'Christopher Nolan', 'Director', 'Directing'),
+             ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 525, 'Christopher Nolan', 'Writer', 'Writing'),
+             ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 525, 'Christopher Nolan', 'Director', 'Directing'),
+             ('cccccccc-cccc-cccc-cccc-cccccccccccc', 137427, 'Denis Villeneuve', 'Director', 'Directing')",
+            "INSERT INTO movie_cast (movie_id, tmdb_person_id, name, character, billing_order) VALUES
+             ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 3895, 'Michael Caine', 'Miles', 5),
+             ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 3895, 'Michael Caine', 'Brand', 4),
+             ('cccccccc-cccc-cccc-cccc-cccccccccccc', 1190668, 'Timothée Chalamet', 'Paul', 0)",
+            "INSERT INTO movie_genres (movie_id, tmdb_id, name) VALUES
+             ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 28, 'Action'),
+             ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 878, 'Science Fiction'),
+             ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 878, 'Science Fiction'),
+             ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 18, 'Drama'),
+             ('cccccccc-cccc-cccc-cccc-cccccccccccc', 12, 'Adventure')",
+        ] {
+            sqlx::query(sql).execute(&pool).await.unwrap();
+        }
         SqliteDiaryRepository::new(pool)
     }
 
@@ -350,5 +373,104 @@ mod diary_filter {
         let days: Vec<NaiveDate> = rows.iter().map(|r| r.watched_on).collect();
         assert_eq!(days, vec![d(2026, 1, 1), d(2026, 3, 1)]);
         assert_eq!(rows[1].medium, Some(WatchMedium::MediaServer));
+    }
+
+    fn titles(
+        page: &domain::models::collections::Paginated<domain::models::DiaryEntry>,
+    ) -> Vec<String> {
+        let mut t: Vec<String> = page
+            .items
+            .iter()
+            .map(|e| e.movie().title().value().to_string())
+            .collect();
+        t.sort();
+        t
+    }
+
+    fn all_time() -> DiaryFilter {
+        DiaryFilter::new(Period::all_time(), vec![])
+    }
+
+    #[tokio::test]
+    async fn genre_narrows_to_movies_with_that_genre() {
+        let repo = repo().await;
+        let page = repo
+            .query_diary(&alice_page(
+                all_time().with_genre(Some("Science Fiction".into())),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(page.total_count, 3, "Inception twice + Interstellar");
+        assert_eq!(
+            titles(&page),
+            vec!["Inception", "Inception", "Interstellar"]
+        );
+    }
+
+    #[tokio::test]
+    async fn director_narrows_by_crew_job_not_other_credits() {
+        let repo = repo().await;
+        let nolan = PersonFilter {
+            tmdb_person_id: 525,
+            role: PersonRole::Director,
+        };
+        let page = repo
+            .query_diary(&alice_page(all_time().with_person(Some(nolan))))
+            .await
+            .unwrap();
+        // Inception lists Nolan as Director *and* Writer: still one row per watching.
+        assert_eq!(page.total_count, 3);
+        assert_eq!(
+            titles(&page),
+            vec!["Inception", "Inception", "Interstellar"]
+        );
+    }
+
+    #[tokio::test]
+    async fn cast_role_does_not_match_directors() {
+        let repo = repo().await;
+        let as_cast = |id| PersonFilter {
+            tmdb_person_id: id,
+            role: PersonRole::Cast,
+        };
+        let caine = repo
+            .query_diary(&alice_page(all_time().with_person(Some(as_cast(3895)))))
+            .await
+            .unwrap();
+        assert_eq!(caine.total_count, 3);
+        let nolan_as_cast = repo
+            .query_diary(&alice_page(all_time().with_person(Some(as_cast(525)))))
+            .await
+            .unwrap();
+        assert_eq!(nolan_as_cast.total_count, 0);
+    }
+
+    #[tokio::test]
+    async fn genre_person_period_and_medium_combine() {
+        let repo = repo().await;
+        let nolan = PersonFilter {
+            tmdb_person_id: 525,
+            role: PersonRole::Director,
+        };
+        let any_medium = year_2026(vec![])
+            .with_genre(Some("Science Fiction".into()))
+            .with_person(Some(nolan));
+        let page = repo.query_diary(&alice_page(any_medium)).await.unwrap();
+        assert_eq!(
+            titles(&page),
+            vec!["Inception", "Interstellar"],
+            "2026 only, no Dune"
+        );
+
+        let f = year_2026(vec![Some(WatchMedium::Cinema)])
+            .with_genre(Some("Science Fiction".into()))
+            .with_person(Some(nolan));
+        let page = repo.query_diary(&alice_page(f.clone())).await.unwrap();
+        assert_eq!(page.total_count, 1, "only the 2026-01-01 cinema Inception");
+
+        let alice = UserId::from_uuid(Uuid::parse_str(ALICE).unwrap());
+        let rows = repo.summary_rows(&alice, &f).await.unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].watched_on, d(2026, 1, 1));
     }
 }

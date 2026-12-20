@@ -55,12 +55,16 @@ pub struct MonthlyRatingDto {
 
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct DirectorStatDto {
+    pub tmdb_person_id: u64,
     pub director: String,
+    pub profile_path: Option<String>,
+    /// Distinct movies directed.
     pub count: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct ActorStatDto {
+    pub tmdb_person_id: u64,
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub profile_path: Option<String>,

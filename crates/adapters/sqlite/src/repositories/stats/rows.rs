@@ -6,7 +6,9 @@ pub(crate) struct UserTotalsRow {
 
 #[derive(sqlx::FromRow)]
 pub(crate) struct DirectorCountRow {
+    pub tmdb_person_id: i64,
     pub director: String,
+    pub profile_path: Option<String>,
     pub count: i64,
 }
 

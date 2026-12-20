@@ -72,12 +72,63 @@ impl Period {
 /// Wire token for a Review without a Watch Medium.
 pub const UNSPECIFIED: &str = "unspecified";
 
-/// A Period plus a set of Watch Mediums; `None` in `mediums` stands for
-/// Unspecified. No mediums chosen means every medium.
+/// The part a Person played in a movie, as a Diary Filter narrows by it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PersonRole {
+    Director,
+    Cast,
+}
+
+impl PersonRole {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Director => "director",
+            Self::Cast => "cast",
+        }
+    }
+}
+
+/// One person (by TMDB person id) in one role.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PersonFilter {
+    pub tmdb_person_id: u64,
+    pub role: PersonRole,
+}
+
+impl PersonFilter {
+    /// Builds the optional person criterion; an id and a role come together
+    /// or not at all.
+    pub fn parse(person: Option<&str>, role: Option<&str>) -> Result<Option<Self>, DomainError> {
+        let invalid = |m: String| Err(DomainError::ValidationError(m));
+        let (person, role) = match (person, role) {
+            (None, None) => return Ok(None),
+            (Some(p), Some(r)) => (p, r),
+            _ => return invalid("person and role must be given together".into()),
+        };
+        let Ok(tmdb_person_id) = person.trim().parse() else {
+            return invalid(format!("invalid person id '{person}'"));
+        };
+        let role = match role.trim() {
+            "director" => PersonRole::Director,
+            "cast" => PersonRole::Cast,
+            other => return invalid(format!("unknown role '{other}'; expected director or cast")),
+        };
+        Ok(Some(Self {
+            tmdb_person_id,
+            role,
+        }))
+    }
+}
+
+/// A Period plus a set of Watch Mediums, optionally narrowed to one genre and
+/// one Person in a role. `None` in `mediums` stands for Unspecified; no
+/// mediums chosen means every medium.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DiaryFilter {
     pub period: Period,
     pub mediums: Vec<Option<WatchMedium>>,
+    pub genre: Option<String>,
+    pub person: Option<PersonFilter>,
 }
 
 impl DiaryFilter {
@@ -88,7 +139,22 @@ impl DiaryFilter {
             seen.push(*m);
             fresh
         });
-        Self { period, mediums }
+        Self {
+            period,
+            mediums,
+            ..Self::default()
+        }
+    }
+
+    pub fn with_genre(self, genre: Option<String>) -> Self {
+        let genre = genre
+            .map(|g| g.trim().to_string())
+            .filter(|g| !g.is_empty());
+        Self { genre, ..self }
+    }
+
+    pub fn with_person(self, person: Option<PersonFilter>) -> Self {
+        Self { person, ..self }
     }
 
     /// Parses a comma-separated medium list; `unspecified` stands for Reviews
@@ -107,7 +173,7 @@ impl DiaryFilter {
     pub fn with_period(&self, period: Period) -> Self {
         Self {
             period,
-            mediums: self.mediums.clone(),
+            ..self.clone()
         }
     }
 

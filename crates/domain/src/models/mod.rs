@@ -27,8 +27,8 @@ pub mod wrapup;
 
 pub use admin_user::*;
 pub use diary_summary::{
-    DiaryFilter, DiarySummary, Granularity, MediumCount, MediumTally, Period, SummaryBucket,
-    SummaryComparison, SummaryRow, Tally, UNSPECIFIED,
+    DiaryFilter, DiarySummary, Granularity, MediumCount, MediumTally, Period, PersonFilter,
+    PersonRole, SummaryBucket, SummaryComparison, SummaryRow, Tally, UNSPECIFIED,
 };
 pub use enrichment::*;
 pub use federation::*;

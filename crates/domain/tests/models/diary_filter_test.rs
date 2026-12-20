@@ -96,3 +96,65 @@ fn period_bounds_parse_from_calendar_dates_only() {
     assert!(Period::parse(None, Some("2026-01-01T10:00")).is_err());
     assert!(Period::parse(Some("2026-02-01"), Some("2026-01-01")).is_err());
 }
+
+mod subject {
+    use super::d;
+    use domain::models::{DiaryFilter, Period, PersonFilter, PersonRole};
+
+    #[test]
+    fn person_needs_both_an_id_and_a_role() {
+        assert_eq!(PersonFilter::parse(None, None).unwrap(), None);
+        assert_eq!(
+            PersonFilter::parse(Some("525"), Some("director")).unwrap(),
+            Some(PersonFilter {
+                tmdb_person_id: 525,
+                role: PersonRole::Director
+            })
+        );
+        assert_eq!(
+            PersonFilter::parse(Some("10990"), Some("cast"))
+                .unwrap()
+                .unwrap()
+                .role,
+            PersonRole::Cast
+        );
+        assert!(
+            PersonFilter::parse(Some("525"), None).is_err(),
+            "role missing"
+        );
+        assert!(
+            PersonFilter::parse(None, Some("cast")).is_err(),
+            "person missing"
+        );
+        assert!(
+            PersonFilter::parse(Some("nolan"), Some("director")).is_err(),
+            "not an id"
+        );
+        assert!(
+            PersonFilter::parse(Some("525"), Some("writer")).is_err(),
+            "unknown role"
+        );
+    }
+
+    #[test]
+    fn blank_genre_means_no_genre() {
+        let f = DiaryFilter::default().with_genre(Some("  ".into()));
+        assert_eq!(f.genre, None);
+        let f = DiaryFilter::default().with_genre(Some(" Adventure ".into()));
+        assert_eq!(f.genre.as_deref(), Some("Adventure"));
+    }
+
+    #[test]
+    fn changing_the_period_keeps_genre_and_person() {
+        let person = PersonFilter {
+            tmdb_person_id: 525,
+            role: PersonRole::Director,
+        };
+        let f = DiaryFilter::default()
+            .with_genre(Some("Drama".into()))
+            .with_person(Some(person));
+        let moved = f.with_period(Period::new(Some(d(2025, 1, 1)), None).unwrap());
+        assert_eq!(moved.genre.as_deref(), Some("Drama"));
+        assert_eq!(moved.person, Some(person));
+    }
+}

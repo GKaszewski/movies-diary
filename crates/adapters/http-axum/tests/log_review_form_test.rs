@@ -91,6 +91,9 @@ fn sort_by_asc_string_becomes_ascending() {
         from: None,
         to: None,
         medium: None,
+        genre: None,
+        person: None,
+        role: None,
     };
     let query = to_diary_query(params).unwrap();
     assert!(matches!(
@@ -110,6 +113,9 @@ fn sort_by_other_string_becomes_descending() {
         from: None,
         to: None,
         medium: None,
+        genre: None,
+        person: None,
+        role: None,
     };
     let query = to_diary_query(params).unwrap();
     assert!(matches!(

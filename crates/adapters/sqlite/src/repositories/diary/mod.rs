@@ -1,7 +1,7 @@
 use chrono::{Duration, NaiveDate};
 use domain::{
     errors::DomainError,
-    models::{DiaryFilter, DiaryPageQuery, ReviewSortBy},
+    models::{DiaryFilter, DiaryPageQuery, PersonRole, ReviewSortBy},
 };
 use sqlx::{QueryBuilder, Sqlite, SqlitePool};
 
@@ -35,16 +35,36 @@ pub(crate) fn push_diary_filter(qb: &mut QueryBuilder<'_, Sqlite>, filter: &Diar
         qb.push(" AND r.watched_at < ")
             .push_bind(day_start(to + Duration::days(1)));
     }
-    if filter.mediums.is_empty() {
+    if let Some(genre) = &filter.genre {
+        qb.push(" AND EXISTS (SELECT 1 FROM movie_genres mg WHERE mg.movie_id = r.movie_id AND mg.name = ")
+            .push_bind(genre.clone())
+            .push(")");
+    }
+    if let Some(person) = &filter.person {
+        let credits = match person.role {
+            PersonRole::Director => {
+                " AND EXISTS (SELECT 1 FROM movie_crew mp WHERE mp.movie_id = r.movie_id AND mp.job = 'Director' AND mp.tmdb_person_id = "
+            }
+            PersonRole::Cast => {
+                " AND EXISTS (SELECT 1 FROM movie_cast mp WHERE mp.movie_id = r.movie_id AND mp.tmdb_person_id = "
+            }
+        };
+        qb.push(credits)
+            .push_bind(person.tmdb_person_id as i64)
+            .push(")");
+    }
+    push_medium_condition(qb, &filter.mediums);
+}
+
+fn push_medium_condition(
+    qb: &mut QueryBuilder<'_, Sqlite>,
+    mediums: &[Option<domain::value_objects::WatchMedium>],
+) {
+    if mediums.is_empty() {
         return;
     }
-    let named: Vec<String> = filter
-        .mediums
-        .iter()
-        .flatten()
-        .map(|m| m.to_string())
-        .collect();
-    let unspecified = filter.mediums.contains(&None);
+    let named: Vec<String> = mediums.iter().flatten().map(|m| m.to_string()).collect();
+    let unspecified = mediums.contains(&None);
     qb.push(" AND (");
     if !named.is_empty() {
         qb.push("r.watch_medium IN (");

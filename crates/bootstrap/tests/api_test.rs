@@ -572,3 +572,154 @@ async fn diary_summary_rejects_unknown_medium() {
     let (status, _) = get_json(app, "/api/v1/diary/summary?medium=vhs", Some(&token)).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 }
+
+// ── Profile Stats drill-down: Genre and Person on the Diary Filter ───────────
+
+/// Gives an already-seeded movie (by title) a director, a cast member and a genre.
+async fn seed_credits(
+    pool: &SqlitePool,
+    title: &str,
+    director: (i64, &str),
+    cast: (i64, &str),
+    genre: &str,
+) {
+    let movie_id: String = sqlx::query_scalar("SELECT id FROM movies WHERE title = ?")
+        .bind(title)
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO movie_crew (movie_id, tmdb_person_id, name, job, department, profile_path) VALUES (?, ?, ?, 'Director', 'Directing', '/d.jpg')")
+        .bind(&movie_id).bind(director.0).bind(director.1)
+        .execute(pool).await.unwrap();
+    sqlx::query("INSERT INTO movie_cast (movie_id, tmdb_person_id, name, character, billing_order) VALUES (?, ?, ?, 'Lead', 0)")
+        .bind(&movie_id).bind(cast.0).bind(cast.1)
+        .execute(pool).await.unwrap();
+    sqlx::query("INSERT INTO movie_genres (movie_id, tmdb_id, name) VALUES (?, 1, ?)")
+        .bind(&movie_id)
+        .bind(genre)
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+async fn drilldown_fixture() -> (Router, Uuid, String) {
+    let (app, pool, user_id, token) = test_app_with_user().await;
+    seed_watching(
+        &pool,
+        user_id,
+        "Dune",
+        "2026-03-01 20:00:00",
+        Some("cinema"),
+    )
+    .await;
+    seed_watching(
+        &pool,
+        user_id,
+        "Dune",
+        "2026-04-01 20:00:00",
+        Some("streaming"),
+    )
+    .await;
+    seed_watching(
+        &pool,
+        user_id,
+        "Heat",
+        "2026-05-01 20:00:00",
+        Some("cinema"),
+    )
+    .await;
+    seed_credits(
+        &pool,
+        "Dune",
+        (137427, "Denis Villeneuve"),
+        (1190668, "Timothée Chalamet"),
+        "Science Fiction",
+    )
+    .await;
+    seed_credits(
+        &pool,
+        "Heat",
+        (4762, "Michael Mann"),
+        (1158, "Al Pacino"),
+        "Crime",
+    )
+    .await;
+    (app, user_id, token)
+}
+
+#[tokio::test]
+async fn diary_list_narrows_by_genre_director_and_cast() {
+    let (app, user_id, token) = drilldown_fixture().await;
+    let base = format!("/api/v1/diary?user_id={user_id}&limit=50");
+    for (query, expected) in [
+        ("&genre=Science%20Fiction", 2),
+        ("&person=137427&role=director", 2),
+        ("&person=1158&role=cast", 1),
+        ("&person=1158&role=director", 0),
+        ("&genre=Crime&person=137427&role=director", 0),
+        ("&person=137427&role=director&medium=cinema", 1),
+    ] {
+        let (status, json) = get_json(app.clone(), &format!("{base}{query}"), Some(&token)).await;
+        assert_eq!(status, StatusCode::OK, "{query}: {json}");
+        assert_eq!(json["total_count"], expected, "{query}");
+    }
+}
+
+#[tokio::test]
+async fn diary_summary_narrows_by_person() {
+    let (app, _, token) = drilldown_fixture().await;
+    let (status, json) = get_json(
+        app,
+        "/api/v1/diary/summary?person=137427&role=director",
+        Some(&token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{json}");
+    assert_eq!(json["totals"]["watchings"], 2);
+    assert_eq!(json["totals"]["distinct_movies"], 1);
+    assert_eq!(json["person"]["tmdb_person_id"], 137427);
+    assert_eq!(json["person"]["role"], "director");
+}
+
+#[tokio::test]
+async fn person_without_role_is_refused() {
+    let (app, user_id, token) = drilldown_fixture().await;
+    let (status, _) = get_json(
+        app,
+        &format!("/api/v1/diary?user_id={user_id}&person=137427"),
+        Some(&token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn profile_directors_carry_person_ids_and_photos() {
+    let (app, user_id, token) = drilldown_fixture().await;
+    let (status, json) = get_json(
+        app,
+        &format!("/api/v1/users/{user_id}?view=trends"),
+        Some(&token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{json}");
+    let directors = json["trends"]["top_directors"]
+        .as_array()
+        .expect("trends.top_directors");
+    let villeneuve = directors
+        .iter()
+        .find(|d| d["tmdb_person_id"] == 137427)
+        .expect("Villeneuve");
+    assert_eq!(villeneuve["director"], "Denis Villeneuve");
+    assert_eq!(villeneuve["profile_path"], "/d.jpg");
+    assert_eq!(villeneuve["count"], 1, "Dune twice is one film");
+    let actors = json["trends"]["top_actors"]
+        .as_array()
+        .expect("trends.top_actors");
+    assert!(
+        actors
+            .iter()
+            .any(|a| a["tmdb_person_id"] == 1158 && a["name"] == "Al Pacino"),
+        "{actors:?}"
+    );
+}

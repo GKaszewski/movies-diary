@@ -1,7 +1,7 @@
 use api_types::{
     ActivityFeedResponse, DiaryEntryDto, DiaryResponse, DiarySummaryResponse, FeedEntryDto,
-    LogReviewRequest, LogReviewResponse, MediumCountDto, MediumTallyDto, ReviewDto,
-    SummaryBucketDto, SummaryComparisonDto, TallyDto,
+    LogReviewRequest, LogReviewResponse, MediumCountDto, MediumTallyDto, PersonFilterDto,
+    ReviewDto, SummaryBucketDto, SummaryComparisonDto, TallyDto,
 };
 use utoipa::OpenApi;
 
@@ -24,6 +24,7 @@ use utoipa::OpenApi;
         MediumCountDto,
         SummaryBucketDto,
         SummaryComparisonDto,
+        PersonFilterDto,
         ReviewDto,
         LogReviewRequest,
         LogReviewResponse,

@@ -22,6 +22,10 @@ export const diaryQueryParamsSchema = z.object({
   from: z.string().optional(),
   to: z.string().optional(),
   medium: z.string().optional(),
+  genre: z.string().optional(),
+  /** TMDB person id; sent together with `role`. */
+  person: z.string().optional(),
+  role: z.enum(["director", "cast"]).optional(),
 })
 export type DiaryQueryParams = z.infer<typeof diaryQueryParamsSchema>
 
@@ -112,6 +116,8 @@ export const diarySummarySchema = z.object({
   from: z.string().nullable().optional(),
   to: z.string().nullable().optional(),
   mediums: z.array(z.string()),
+  genre: z.string().nullable().optional(),
+  person: z.object({ tmdb_person_id: z.number(), role: z.enum(["director", "cast"]) }).nullable().optional(),
   totals: tallySchema,
   by_medium: z.array(mediumTallySchema),
   granularity: z.enum(["day", "week", "month", "year"]).nullable().optional(),
@@ -134,7 +140,10 @@ export const diarySummarySchema = z.object({
     .optional(),
 })
 export type DiarySummary = z.infer<typeof diarySummarySchema>
-export type DiaryFilterParams = Pick<DiaryQueryParams, "from" | "to" | "medium">
+export type DiaryFilterParams = Pick<
+  DiaryQueryParams,
+  "from" | "to" | "medium" | "genre" | "person" | "role"
+>
 
 function getDiarySummary(params: DiaryFilterParams) {
   return get<DiarySummary>("/diary/summary", params)
