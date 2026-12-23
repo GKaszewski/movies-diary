@@ -14,7 +14,7 @@ use url::Url;
 
 use crate::objects::{ReviewApInput, ReviewObject, review_to_ap_object};
 use crate::remote_review_repository::{NewRemoteReview, RemoteReviewRepository};
-use crate::urls::{actor_url, review_url};
+use crate::urls::actor_url;
 
 pub struct ReviewObjectHandler {
     pub content_query: Arc<dyn LocalApContentQuery>,
@@ -46,26 +46,9 @@ impl ApContentReader for ReviewObjectHandler {
             let review = entry.review();
             let published =
                 chrono::DateTime::from_naive_utc_and_offset(*review.watched_at(), chrono::Utc);
-            let movie = entry.movie();
-            let ap_id = review_url(&self.instance, review.id());
-            let poster_url = movie
-                .poster_path()
-                .map(|p| self.instance.image_url_for(p.value()));
-
-            let obj = review_to_ap_object(
-                review,
-                ReviewApInput {
-                    ap_id: ap_id.clone(),
-                    actor_url: actor.clone(),
-                    movie_title: movie.title().value().to_string(),
-                    release_year: movie.release_year().value(),
-                    external_metadata_id: movie
-                        .external_metadata_id()
-                        .map(|id| id.value().to_string()),
-                    poster_url,
-                    base_url: self.instance.base_url().to_string(),
-                },
-            );
+            let input = ReviewApInput::for_local(&self.instance, review, Some(entry.movie()));
+            let ap_id = input.ap_id.clone();
+            let obj = review_to_ap_object(review, input);
             let follower_cc = format!("{}/followers", actor);
             results.push(LocalObject {
                 ap_id,

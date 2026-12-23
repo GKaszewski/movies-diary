@@ -1,8 +1,9 @@
 import { Link } from "@tanstack/react-router"
-import { useCallback, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Bar, BarChart, XAxis, YAxis } from "recharts"
 import { ChevronRight, Globe, Search, User } from "lucide-react"
+import { startOfMonth } from "date-fns"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -16,6 +17,7 @@ import { VirtualList } from "@/components/virtual-list"
 import { useInfiniteDiary } from "@/features/diary"
 import { TimeAgo } from "@/components/time-ago"
 import { WATCH_MEDIUMS } from "@/lib/watch-mediums"
+import { calendarGridRange, isoDay } from "@/lib/date"
 import { ReviewDetailSheet } from "@/components/review-detail-sheet"
 import { DiaryCalendar } from "@/components/diary-calendar"
 import type { DiaryEntryDto } from "@/lib/api/common"
@@ -311,18 +313,32 @@ function DiaryTab({
 }
 
 function CalendarTab({ userId }: { userId?: string }) {
-  const { data, isPending, hasNextPage, fetchNextPage } =
-    useInfiniteDiary({ sort_by: "date_desc", user_id: userId })
+  const [month, setMonth] = useState(() => startOfMonth(new Date()))
+  // Fetch only the weeks on screen rather than the whole diary.
+  const { start, end } = calendarGridRange(month)
+  const { data, isPending, hasNextPage, isFetchingNextPage, fetchNextPage } =
+    useInfiniteDiary({
+      sort_by: "date_desc",
+      user_id: userId,
+      from: isoDay(start),
+      to: isoDay(end),
+    })
   const items = data?.pages.flatMap((p) => p.items) ?? []
   const [detailEntry, setDetailEntry] = useState<DiaryEntryDto | null>(null)
 
+  // A busy month can span more than one page; pull the rest in after render.
+  useEffect(() => {
+    if (hasNextPage && !isFetchingNextPage) fetchNextPage()
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+
   if (isPending) return <Skeleton className="h-80 w-full rounded-xl" />
-  if (hasNextPage) fetchNextPage()
 
   return (
     <>
       <DiaryCalendar
         entries={items}
+        month={month}
+        onMonthChange={setMonth}
         onSelectEntry={setDetailEntry}
       />
       {detailEntry && (

@@ -126,7 +126,6 @@ pub async fn get_user_profile_html(
         return response;
     }
 
-    let mut ctx = build_page_context(&state, user_id.clone(), csrf.0).await;
     let view_str = params.view.as_deref().unwrap_or("recent");
     let profile_view = match application::users::queries::ProfileView::from_str(view_str) {
         Ok(v) => v,
@@ -166,7 +165,21 @@ pub async fn get_user_profile_html(
         include_remote: false,
     };
 
-    match get_local_profile::execute(&state.app_ctx.deps.users.get_local_profile, query).await {
+    // Page chrome, the profile and its goals are independent. Embeds show no goals.
+    let goals = async {
+        if params.embed {
+            Default::default()
+        } else {
+            fetch_profile_goals(&state, profile_user_uuid).await
+        }
+    };
+    let (mut ctx, profile, goals) = futures::join!(
+        build_page_context(&state, user_id.clone(), csrf.0),
+        get_local_profile::execute(&state.app_ctx.deps.users.get_local_profile, query),
+        goals,
+    );
+
+    match profile {
         Ok(profile) => {
             ctx.page_title = format!("{}'s Diary — Movies Diary", profile.identity.username);
             ctx.canonical_url = format!(
@@ -223,7 +236,6 @@ pub async fn get_user_profile_html(
                 resp.headers_mut().remove("x-frame-options");
                 resp
             } else {
-                let goals = fetch_profile_goals(&state, profile_user_uuid).await;
                 render_page(ProfileTemplate {
                     ctx: &ctx,
                     profile_display_name: display_name,

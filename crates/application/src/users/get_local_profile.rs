@@ -6,13 +6,13 @@
 
 use crate::users::{
     deps::GetLocalProfileDeps,
-    diary_page_query::{feed_sort_to_direction, paged_user_filter},
-    queries::{GetUserProfileQuery, ProfileView},
+    diary_page_query::{ProfileBody, load_profile_body},
+    queries::GetUserProfileQuery,
 };
 use domain::{
     errors::DomainError,
     models::{DiaryEntry, UserStats, UserTrends, collections::Paginated},
-    value_objects::{InstanceIdentity, UserId},
+    value_objects::UserId,
 };
 
 pub struct PendingFollowerView {
@@ -49,16 +49,33 @@ pub async fn execute(
     query: GetUserProfileQuery,
 ) -> Result<LocalProfileData, DomainError> {
     let user_id = UserId::from_uuid(query.user_id);
-    let user = deps
-        .user
-        .find_by_id(&user_id)
-        .await?
-        .ok_or_else(|| DomainError::NotFound(format!("user {}", query.user_id)))?;
-
-    let stats = deps.stats.get_user_stats(&user_id).await?;
-
-    let (following_count, followers_count, pending_followers) =
-        load_social_counts(deps, &user_id, query.is_own_profile, &deps.instance).await;
+    let pending = async {
+        if query.is_own_profile {
+            load_pending_followers(deps, &user_id).await
+        } else {
+            vec![]
+        }
+    };
+    let (user, body, pending_followers) = tokio::join!(
+        deps.user.find_by_id(&user_id),
+        load_profile_body(
+            deps.stats.as_ref(),
+            deps.diary.as_ref(),
+            deps.social_query.as_ref(),
+            &user_id,
+            &query,
+        ),
+        pending,
+    );
+    let user = user?.ok_or_else(|| DomainError::NotFound(format!("user {}", query.user_id)))?;
+    let ProfileBody {
+        stats,
+        entries,
+        history,
+        trends,
+        following_count,
+        followers_count,
+    } = body?;
 
     let identity = ProfileIdentity {
         username: user.username().value().to_string(),
@@ -71,7 +88,7 @@ pub async fn execute(
         email: user.email().value().to_string(),
     };
 
-    let base = |entries, history, trends| LocalProfileData {
+    Ok(LocalProfileData {
         stats,
         entries,
         history,
@@ -80,67 +97,24 @@ pub async fn execute(
         followers_count,
         pending_followers,
         identity,
-    };
-
-    match query.view {
-        ProfileView::History => {
-            let all_entries = deps.diary.get_user_history(&user_id).await?;
-            Ok(base(None, Some(all_entries), None))
-        }
-        ProfileView::Trends => {
-            let trends = deps.stats.get_user_trends(&user_id).await?;
-            Ok(base(None, None, Some(trends)))
-        }
-        ProfileView::Ratings | ProfileView::Recent => {
-            let sort_direction = feed_sort_to_direction(query.sort_by);
-            let filter = paged_user_filter(
-                user_id,
-                sort_direction,
-                query.limit,
-                query.offset,
-                query.search.clone(),
-                query.include_remote,
-            )?;
-            let entries = deps.diary.query_diary(&filter).await?;
-            Ok(base(Some(entries), None, None))
-        }
-    }
+    })
 }
 
-async fn load_social_counts(
+/// Follow requests awaiting the owner's answer; degrades to none on error.
+async fn load_pending_followers(
     deps: &GetLocalProfileDeps,
     user_id: &UserId,
-    is_own_profile: bool,
-    instance: &InstanceIdentity,
-) -> (usize, usize, Vec<PendingFollowerView>) {
-    let following = deps
-        .social_query
-        .count_following(user_id)
-        .await
-        .unwrap_or(0);
-    let followers = deps
-        .social_query
-        .count_followers(user_id)
-        .await
-        .unwrap_or(0);
-    if !is_own_profile {
-        return (following, followers, vec![]);
-    }
-    let pending = deps
-        .social_query
+) -> Vec<PendingFollowerView> {
+    deps.social_query
         .get_pending_followers(user_id)
         .await
         .unwrap_or_default()
         .into_iter()
-        .map(|p| {
-            let url = instance.actor_url_of(&p.identity);
-            PendingFollowerView {
-                url,
-                handle: p.handle,
-                display_name: p.display_name,
-                avatar_url: p.avatar_url,
-            }
+        .map(|p| PendingFollowerView {
+            url: deps.instance.actor_url_of(&p.identity),
+            handle: p.handle,
+            display_name: p.display_name,
+            avatar_url: p.avatar_url,
         })
-        .collect();
-    (following, followers, pending)
+        .collect()
 }

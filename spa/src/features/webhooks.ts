@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { del, get, post } from "@/lib/api/client"
-import { diaryKeys } from "@/features/diary"
+import { invalidateReviewData } from "@/features/review-data"
 import { watchlistKeys } from "@/features/watchlist"
 
 export const webhookTokenDtoSchema = z.object({
@@ -133,8 +133,7 @@ export function useConfirmWatch() {
     mutationFn: (data: ConfirmWatchRequest) => confirmWatch(data),
     onSuccess: (outcome) => {
       qc.invalidateQueries({ queryKey: webhookKeys.queue })
-      qc.invalidateQueries({ queryKey: diaryKeys.all })
-      qc.invalidateQueries({ queryKey: ["activity-feed"] })
+      invalidateReviewData(qc)
       if (outcome.watchlist_fulfilled.length) {
         qc.invalidateQueries({ queryKey: watchlistKeys.all })
       }

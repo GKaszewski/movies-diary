@@ -58,8 +58,8 @@ fn doc_key(doc: &IndexableDocument) -> (String, String) {
 
 #[async_trait]
 impl SearchCommand for RecordingSearch {
-    async fn index(&self, doc: IndexableDocument) -> Result<(), DomainError> {
-        self.docs.lock().unwrap().insert(doc_key(&doc), 1);
+    async fn index(&self, doc: &IndexableDocument) -> Result<(), DomainError> {
+        self.docs.lock().unwrap().insert(doc_key(doc), 1);
         Ok(())
     }
     async fn remove(&self, entity_type: EntityType, id: &str) -> Result<(), DomainError> {
@@ -82,7 +82,7 @@ struct FlakySearch {
 
 #[async_trait]
 impl SearchCommand for FlakySearch {
-    async fn index(&self, doc: IndexableDocument) -> Result<(), DomainError> {
+    async fn index(&self, doc: &IndexableDocument) -> Result<(), DomainError> {
         if self.failed_once.fetch_add(1, Ordering::SeqCst) == 0 {
             return Err(DomainError::InfrastructureError("index down".into()));
         }
@@ -380,7 +380,7 @@ async fn search_cleanup_is_idempotent_when_run_twice() {
     let search = RecordingSearch::new();
     let movie_id = MovieId::from_uuid(uuid::Uuid::new_v4());
     search
-        .index(IndexableDocument::Person {
+        .index(&IndexableDocument::Person {
             id: orphan.id().clone(),
             person: Box::new(orphan.clone()),
         })

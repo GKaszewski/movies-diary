@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { diaryEntryDtoSchema, paginatedSchema } from "@/lib/api/common"
 import { delWithBody, get, put, putForm } from "@/lib/api/client"
 import { adminKeys } from "@/features/admin"
+import { diaryKeys } from "@/features/diary"
 
 export const userSummaryDtoSchema = z.object({
   id: z.string().uuid(),
@@ -248,7 +249,7 @@ export function useAdminDeleteUser() {
         predicate: (q) => q.queryKey[0] === userKeys.all[0] && q.queryKey[1] === id,
       })
       qc.invalidateQueries({ queryKey: userKeys.all })
-      qc.invalidateQueries({ queryKey: ["activity-feed"] })
+      qc.invalidateQueries({ queryKey: diaryKeys.feedAll })
       qc.invalidateQueries({ queryKey: adminKeys.all })
     },
   })

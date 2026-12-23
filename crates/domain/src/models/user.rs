@@ -117,6 +117,9 @@ impl User {
     pub fn role(&self) -> &UserRole {
         &self.role
     }
+    pub fn is_admin(&self) -> bool {
+        matches!(self.role, UserRole::Admin)
+    }
     pub fn display_name(&self) -> Option<&str> {
         self.profile.display_name.as_deref()
     }

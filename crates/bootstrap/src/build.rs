@@ -31,10 +31,10 @@ use application::person::deps::{EnrichPersonDeps, GetPersonDeps};
 use application::search::deps::{RequestReindexDeps, SearchDeps};
 use application::social::deps::{SocialCommandDeps, SocialQueryDeps};
 use application::users::deps::{
-    AuthorizeAdminDeps, GetCurrentProfileDeps, GetFederatedProfileDeps,
-    GetFederatedProfileStatsDeps, GetLocalProfileDeps, GetPageViewerDeps, GetProfileSettingsDeps,
-    GetSettingsDeps, GetUsersListDeps, RequestAccountDeletionDeps, ResolveUsernameDeps,
-    UpdateProfileDeps, UpdateProfileFieldsDeps, UpdateSettingsDeps,
+    GetCurrentProfileDeps, GetFederatedProfileDeps, GetFederatedProfileStatsDeps,
+    GetLocalProfileDeps, GetPageViewerDeps, GetProfileSettingsDeps, GetSettingsDeps,
+    GetUsersListDeps, RequestAccountDeletionDeps, ResolveUsernameDeps, UpdateProfileDeps,
+    UpdateProfileFieldsDeps, UpdateSettingsDeps,
 };
 use application::watchlist::deps::{
     GetWatchlistDeps, GetWatchlistForOwnerDeps, IsOnWatchlistDeps, RemoveFromWatchlistDeps,
@@ -327,9 +327,6 @@ pub fn build_deps(
             },
             update_settings: UpdateSettingsDeps {
                 user_settings: repos.user_settings.clone(),
-            },
-            authorize_admin: AuthorizeAdminDeps {
-                user: repos.user.clone(),
             },
             get_federated_profile: GetFederatedProfileDeps {
                 federated_profile: repos.federated_profile.clone(),

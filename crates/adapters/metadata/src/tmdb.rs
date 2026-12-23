@@ -9,21 +9,14 @@ use serde::Deserialize;
 use crate::{MetadataProvider, ProviderMovie};
 
 pub(crate) struct TmdbProvider {
-    client: reqwest::Client,
-    api_key: String,
+    http: tmdb_enrichment::TmdbHttp,
 }
 
 impl TmdbProvider {
     pub(crate) fn new(api_key: String) -> Self {
-        let _ = rustls::crypto::ring::default_provider().install_default();
         Self {
-            client: reqwest::Client::new(),
-            api_key,
+            http: tmdb_enrichment::TmdbHttp::new(api_key),
         }
-    }
-
-    fn base(&self, path: &str) -> String {
-        format!("https://api.themoviedb.org/3{}", path)
     }
 
     fn poster_url(&self, path: &str) -> Option<PosterUrl> {
@@ -31,28 +24,6 @@ impl TmdbProvider {
             return None;
         }
         PosterUrl::new(format!("https://image.tmdb.org/t/p/w500{}", path)).ok()
-    }
-
-    async fn get<T: for<'de> Deserialize<'de>>(
-        &self,
-        url: &str,
-        extra: &[(&str, &str)],
-    ) -> Result<T, DomainError> {
-        let mut req = self
-            .client
-            .get(url)
-            .query(&[("api_key", self.api_key.as_str())]);
-        for (k, v) in extra {
-            req = req.query(&[(k, v)]);
-        }
-        req.send()
-            .await
-            .map_err(|e| DomainError::InfrastructureError(e.to_string()))?
-            .error_for_status()
-            .map_err(|e| DomainError::InfrastructureError(e.to_string()))?
-            .json::<T>()
-            .await
-            .map_err(|e| DomainError::InfrastructureError(e.to_string()))
     }
 
     async fn fetch_details(&self, tmdb_id: u64) -> Result<ProviderMovie, DomainError> {
@@ -74,8 +45,13 @@ impl TmdbProvider {
             credits: Credits,
         }
 
-        let url = self.base(&format!("/movie/{}", tmdb_id));
-        let d: Details = self.get(&url, &[("append_to_response", "credits")]).await?;
+        let d: Details = self
+            .http
+            .get(
+                &format!("/movie/{tmdb_id}"),
+                &[("append_to_response", "credits")],
+            )
+            .await?;
 
         let year: u16 = d
             .release_date
@@ -124,25 +100,7 @@ impl TmdbProvider {
 impl MetadataProvider for TmdbProvider {
     async fn fetch(&self, criteria: &MetadataSearchCriteria) -> Result<ProviderMovie, DomainError> {
         let tmdb_id: u64 = match criteria {
-            MetadataSearchCriteria::ImdbId(id) => {
-                #[derive(Deserialize)]
-                struct FindResult {
-                    id: u64,
-                }
-                #[derive(Deserialize)]
-                struct FindResponse {
-                    movie_results: Vec<FindResult>,
-                }
-                let url = self.base(&format!("/find/{}", id.value()));
-                let resp: FindResponse = self.get(&url, &[("external_source", "imdb_id")]).await?;
-                resp.movie_results
-                    .into_iter()
-                    .next()
-                    .ok_or_else(|| {
-                        DomainError::NotFound(format!("TMDB: no movie for {}", id.value()))
-                    })?
-                    .id
-            }
+            MetadataSearchCriteria::ImdbId(id) => self.http.find_movie_by_imdb(id.value()).await?,
             MetadataSearchCriteria::Title { title, year } => {
                 #[derive(Deserialize)]
                 struct SearchResult {
@@ -152,14 +110,13 @@ impl MetadataProvider for TmdbProvider {
                 struct SearchResponse {
                     results: Vec<SearchResult>,
                 }
-                let url = self.base("/search/movie");
                 let mut extra = vec![("query", title.value())];
                 let year_str;
                 if let Some(y) = year {
                     year_str = y.value().to_string();
                     extra.push(("year", year_str.as_str()));
                 }
-                let resp: SearchResponse = self.get(&url, &extra).await?;
+                let resp: SearchResponse = self.http.get("/search/movie", &extra).await?;
                 resp.results
                     .into_iter()
                     .next()

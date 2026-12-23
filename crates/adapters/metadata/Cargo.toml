@@ -11,3 +11,4 @@ reqwest = { workspace = true }
 rustls = { workspace = true, features = ["ring", "std"] }
 serde = { workspace = true, features = ["derive"] }
 domain = { workspace = true }
+tmdb-enrichment = { workspace = true }

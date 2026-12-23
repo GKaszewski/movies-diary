@@ -75,9 +75,12 @@ impl MovieEnrichmentClient for TmdbEnrichmentClient {
             keywords: Keywords,
         }
 
-        let url = self.base(&format!("/movie/{}", tmdb_id));
         let d: Details = self
-            .get(&url, &[("append_to_response", "credits,keywords")])
+            .http
+            .get(
+                &format!("/movie/{tmdb_id}"),
+                &[("append_to_response", "credits,keywords")],
+            )
             .await?;
 
         Ok(MovieProfile {

@@ -92,13 +92,9 @@ pub async fn post_upload(
 }
 
 pub async fn get_import_done(
-    State(state): State<AppState>,
     RequiredCookieUser(user_id): RequiredCookieUser,
-    Extension(csrf): Extension<CsrfToken>,
     axum::extract::Query(params): axum::extract::Query<ImportDoneParams>,
 ) -> impl IntoResponse {
-    let _ctx =
-        crate::html::helpers::build_page_context(&state, Some(user_id.clone()), csrf.0).await;
     let html = format!(
         r#"<!doctype html><html><body>
         <h1>Import Complete</h1>

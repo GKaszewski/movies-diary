@@ -71,9 +71,14 @@ pub async fn wire(database_url: &str) -> anyhow::Result<SqliteWireOutput> {
         .context("Invalid DATABASE_URL")?
         .create_if_missing(true)
         .journal_mode(sqlx::sqlite::SqliteJournalMode::Wal)
+        // NORMAL is durable against application crashes under WAL and only
+        // risks the last commits on power loss; it skips an fsync per commit.
+        .synchronous(sqlx::sqlite::SqliteSynchronous::Normal)
         .busy_timeout(std::time::Duration::from_secs(5));
+    // WAL lets readers run in parallel; the stats page alone issues six
+    // concurrent queries, so four connections made some of them queue.
     let pool = sqlx::pool::PoolOptions::new()
-        .max_connections(4)
+        .max_connections(8)
         .connect_with(opts)
         .await
         .context("Failed to connect to SQLite database")?;

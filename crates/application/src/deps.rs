@@ -30,10 +30,10 @@ use crate::person::deps::{EnrichPersonDeps, GetPersonDeps};
 use crate::search::deps::{RequestReindexDeps, SearchDeps};
 use crate::social::deps::{SocialCommandDeps, SocialQueryDeps};
 use crate::users::deps::{
-    AuthorizeAdminDeps, GetCurrentProfileDeps, GetFederatedProfileDeps,
-    GetFederatedProfileStatsDeps, GetLocalProfileDeps, GetPageViewerDeps, GetProfileSettingsDeps,
-    GetSettingsDeps, GetUsersListDeps, RequestAccountDeletionDeps, ResolveUsernameDeps,
-    UpdateProfileDeps, UpdateProfileFieldsDeps, UpdateSettingsDeps,
+    GetCurrentProfileDeps, GetFederatedProfileDeps, GetFederatedProfileStatsDeps,
+    GetLocalProfileDeps, GetPageViewerDeps, GetProfileSettingsDeps, GetSettingsDeps,
+    GetUsersListDeps, RequestAccountDeletionDeps, ResolveUsernameDeps, UpdateProfileDeps,
+    UpdateProfileFieldsDeps, UpdateSettingsDeps,
 };
 use crate::watchlist::deps::{
     GetWatchlistDeps, GetWatchlistForOwnerDeps, IsOnWatchlistDeps, RemoveFromWatchlistDeps,
@@ -146,7 +146,6 @@ pub struct UsersGroup {
     pub update_profile_fields: UpdateProfileFieldsDeps,
     pub get_settings: GetSettingsDeps,
     pub update_settings: UpdateSettingsDeps,
-    pub authorize_admin: AuthorizeAdminDeps,
     pub get_federated_profile: GetFederatedProfileDeps,
 }
 

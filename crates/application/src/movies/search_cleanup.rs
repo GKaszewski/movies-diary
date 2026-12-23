@@ -45,11 +45,16 @@ impl EventHandler for SearchCleanupHandler {
         // Remove persons who have no remaining movie credits (orphaned after cascade delete).
         match self.person_query.list_orphaned_persons().await {
             Ok(orphans) => {
-                for person_id in orphans {
-                    let id = person_id.value().to_string();
-                    if let Err(e) = self.search_command.remove(EntityType::Person, &id).await {
-                        tracing::warn!("search cleanup failed for orphaned person {id}: {e}");
-                    }
+                let ids: Vec<String> = orphans.iter().map(|p| p.value().to_string()).collect();
+                if let Err(e) = self
+                    .search_command
+                    .remove_many(EntityType::Person, &ids)
+                    .await
+                {
+                    tracing::warn!(
+                        count = ids.len(),
+                        "search cleanup failed for orphaned persons: {e}"
+                    );
                 }
             }
             Err(e) => tracing::warn!(

@@ -3,10 +3,6 @@ import { useTranslation } from "react-i18next"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { VisuallyHidden } from "radix-ui"
 import {
-  startOfMonth,
-  endOfMonth,
-  startOfWeek,
-  endOfWeek,
   addMonths,
   subMonths,
   eachDayOfInterval,
@@ -19,18 +15,25 @@ import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer"
 import { StarDisplay } from "@/components/star-display"
 import { WATCH_MEDIUMS } from "@/lib/watch-mediums"
 import { posterUrl } from "@/lib/api/client"
-import { shortDate } from "@/lib/date"
+import { calendarGridRange, shortDate } from "@/lib/date"
 import type { DiaryEntryDto } from "@/lib/api/common"
 
 type DiaryCalendarProps = {
   entries: DiaryEntryDto[]
+  /** First day of the month on screen; the caller owns it so it can fetch just that range. */
+  month: Date
+  onMonthChange: (month: Date) => void
   onSelectEntry?: (entry: DiaryEntryDto) => void
 }
 
 const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
 
-export function DiaryCalendar({ entries, onSelectEntry }: DiaryCalendarProps) {
-  const [month, setMonth] = useState(() => startOfMonth(new Date()))
+export function DiaryCalendar({
+  entries,
+  month,
+  onMonthChange,
+  onSelectEntry,
+}: DiaryCalendarProps) {
   const [dayEntries, setDayEntries] = useState<DiaryEntryDto[] | null>(null)
 
   const byDate = useMemo(() => {
@@ -44,11 +47,7 @@ export function DiaryCalendar({ entries, onSelectEntry }: DiaryCalendarProps) {
     return map
   }, [entries])
 
-  const days = useMemo(() => {
-    const start = startOfWeek(startOfMonth(month), { weekStartsOn: 1 })
-    const end = endOfWeek(endOfMonth(month), { weekStartsOn: 1 })
-    return eachDayOfInterval({ start, end })
-  }, [month])
+  const days = useMemo(() => eachDayOfInterval(calendarGridRange(month)), [month])
 
   function handleDayClick(clicked: DiaryEntryDto[]) {
     if (clicked.length === 1) {
@@ -64,7 +63,7 @@ export function DiaryCalendar({ entries, onSelectEntry }: DiaryCalendarProps) {
         <Button
           variant="ghost"
           size="icon"
-          onClick={() => setMonth((m) => subMonths(m, 1))}
+          onClick={() => onMonthChange(subMonths(month, 1))}
         >
           <ChevronLeft className="size-4" />
         </Button>
@@ -74,7 +73,7 @@ export function DiaryCalendar({ entries, onSelectEntry }: DiaryCalendarProps) {
         <Button
           variant="ghost"
           size="icon"
-          onClick={() => setMonth((m) => addMonths(m, 1))}
+          onClick={() => onMonthChange(addMonths(month, 1))}
         >
           <ChevronRight className="size-4" />
         </Button>

@@ -9,6 +9,16 @@ use domain::{
 mod omdb;
 mod tmdb;
 
+/// OMDb's client (TMDB uses `tmdb_enrichment::TmdbHttp`): without a timeout a
+/// stalled API would hang the request waiting on it indefinitely.
+fn http_client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .connect_timeout(std::time::Duration::from_secs(5))
+        .timeout(std::time::Duration::from_secs(15))
+        .build()
+        .expect("reqwest client with static configuration")
+}
+
 pub(crate) struct ProviderMovie {
     pub imdb_id: ExternalMetadataId,
     pub title: MovieTitle,

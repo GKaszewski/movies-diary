@@ -168,9 +168,9 @@ async fn required_cookie_user_redirects_with_invalid_token() {
 
 // --- AdminApiUser / AdminUser: per-path rejection pinning ---
 //
-// These pin the exact rejection for every path `authorize_admin::execute` can
-// produce, now that both extractors go through it instead of calling
-// `repos.user.find_by_id` directly. Each test name states the path; the
+// These pin the exact rejection for every path the admin extractors can
+// produce. They reuse the `User` that authentication already loaded rather
+// than looking it up a second time. Each test name states the path; the
 // asserted status is the byte-identical-to-before-this-task value recorded in
 // the task-4 report's before/after table.
 

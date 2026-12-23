@@ -1,6 +1,6 @@
 use domain::{
     errors::DomainError,
-    models::{ModerationAction, ModerationActionKind, UserRole},
+    models::{ModerationAction, ModerationActionKind},
     value_objects::{ModerationReason, UserId},
 };
 
@@ -27,7 +27,7 @@ pub async fn execute(
 
     let is_self = actor == target;
     let reason = ModerationReason::new(reason)?;
-    if !is_self && !matches!(actor_user.role(), UserRole::Admin) {
+    if !is_self && !actor_user.is_admin() {
         return Err(DomainError::Forbidden(
             "only an admin can delete another account".into(),
         ));
@@ -50,8 +50,7 @@ pub async fn execute(
             .ok_or_else(|| DomainError::NotFound("User not found".into()))?
     };
 
-    if matches!(target_user.role(), UserRole::Admin) && deps.user.count_active_admins().await? <= 1
-    {
+    if target_user.is_admin() && deps.user.count_active_admins().await? <= 1 {
         return Err(DomainError::Conflict(
             "the last active admin cannot be deleted".into(),
         ));

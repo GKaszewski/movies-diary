@@ -3054,6 +3054,7 @@ dependencies = [
  "reqwest 0.13.3",
  "rustls",
  "serde",
+ "tmdb-enrichment",
 ]
 
 [[package]]

@@ -61,7 +61,10 @@ impl WorkerService {
                 item = stream.next() => {
                     match item {
                         Some(Ok(envelope)) => {
-                            tracing::info!(event = ?envelope.event, "received event");
+                            // The full payload can be a whole ActivityPub object
+                            // (one per follower delivery), so only debug logs it.
+                            tracing::info!(event_id = ?envelope.id(), "received event");
+                            tracing::debug!(event = ?envelope.event, "received event payload");
                             let permit = self.semaphore.clone().acquire_owned().await;
                             let Ok(permit) = permit else { break };
                             let h = Arc::clone(&handlers);

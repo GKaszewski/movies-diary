@@ -118,7 +118,8 @@ export const socialKeys = {
   pending: ["followers-pending"] as const,
   pendingCount: ["followers-pending-count"] as const,
   pendingFollowing: ["following-pending"] as const,
-  relationship: (url: string) => ["relationship", url] as const,
+  relationshipAll: ["relationship"] as const,
+  relationship: (url: string) => [...socialKeys.relationshipAll, url] as const,
   userFollowing: (id: string) => ["following", id] as const,
   userFollowers: (id: string) => ["followers", id] as const,
   blockedActors: ["blocked-actors"] as const,
@@ -189,7 +190,7 @@ export function useFollow() {
     mutationFn: (data: FollowRequest) => follow(data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: socialKeys.following })
-      qc.invalidateQueries({ queryKey: ["relationship"] })
+      qc.invalidateQueries({ queryKey: socialKeys.relationshipAll })
     },
   })
 }
@@ -200,7 +201,7 @@ export function useUnfollow() {
     mutationFn: (data: ActorUrlRequest) => unfollow(data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: socialKeys.following })
-      qc.invalidateQueries({ queryKey: ["relationship"] })
+      qc.invalidateQueries({ queryKey: socialKeys.relationshipAll })
     },
   })
 }
@@ -211,7 +212,7 @@ export function useCancelFollow() {
     mutationFn: (data: ActorUrlRequest) => unfollow(data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: socialKeys.pendingFollowing })
-      qc.invalidateQueries({ queryKey: ["relationship"] })
+      qc.invalidateQueries({ queryKey: socialKeys.relationshipAll })
     },
   })
 }
@@ -224,7 +225,7 @@ export function useAcceptFollower() {
       qc.invalidateQueries({ queryKey: socialKeys.pending })
       qc.invalidateQueries({ queryKey: socialKeys.pendingCount })
       qc.invalidateQueries({ queryKey: socialKeys.followers })
-      qc.invalidateQueries({ queryKey: ["relationship"] })
+      qc.invalidateQueries({ queryKey: socialKeys.relationshipAll })
     },
   })
 }
@@ -236,7 +237,7 @@ export function useRejectFollower() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: socialKeys.pending })
       qc.invalidateQueries({ queryKey: socialKeys.pendingCount })
-      qc.invalidateQueries({ queryKey: ["relationship"] })
+      qc.invalidateQueries({ queryKey: socialKeys.relationshipAll })
     },
   })
 }
@@ -247,7 +248,7 @@ export function useRemoveFollower() {
     mutationFn: (data: ActorUrlRequest) => removeFollower(data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: socialKeys.followers })
-      qc.invalidateQueries({ queryKey: ["relationship"] })
+      qc.invalidateQueries({ queryKey: socialKeys.relationshipAll })
     },
   })
 }

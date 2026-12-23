@@ -110,3 +110,45 @@ fn review_object_carries_spoiler_flag_and_summary_only_with_a_comment() {
     assert!(json.get("containsSpoilers").is_none());
     assert!(json.get("summary").is_none());
 }
+
+#[test]
+fn local_review_input_addresses_the_review_and_its_author_and_carries_movie_fields() {
+    use domain::testing::test_movie_with_external_id;
+    use domain::value_objects::{ExternalMetadataId, InstanceIdentity};
+
+    let instance = InstanceIdentity::new("https://example.com");
+    let review = review(4, None, false);
+    let movie = test_movie_with_external_id(
+        "Dune",
+        2021,
+        ExternalMetadataId::new("tt1160419".into()).unwrap(),
+    );
+
+    let input = ReviewApInput::for_local(&instance, &review, Some(&movie));
+
+    assert_eq!(
+        input.ap_id.as_str(),
+        format!("https://example.com/reviews/{}", review.id().value())
+    );
+    assert_eq!(
+        input.actor_url.as_str(),
+        format!("https://example.com/users/{}", review.user_id().value())
+    );
+    assert_eq!(input.movie_title, "Dune");
+    assert_eq!(input.release_year, 2021);
+    assert_eq!(input.external_metadata_id.as_deref(), Some("tt1160419"));
+    assert_eq!(input.base_url, "https://example.com");
+}
+
+#[test]
+fn local_review_input_without_a_movie_renders_unknown() {
+    use domain::value_objects::InstanceIdentity;
+
+    let instance = InstanceIdentity::new("https://example.com");
+    let input = ReviewApInput::for_local(&instance, &review(3, None, false), None);
+
+    assert_eq!(input.movie_title, "Unknown");
+    assert_eq!(input.release_year, 0);
+    assert_eq!(input.external_metadata_id, None);
+    assert_eq!(input.poster_url, None);
+}

@@ -3,8 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { paginatedSchema } from "@/lib/api/common"
 import type { Paginated } from "@/lib/api/common"
 import { del, get, post } from "@/lib/api/client"
-import { diaryKeys } from "@/features/diary"
-import { movieKeys } from "@/features/movies"
+import { invalidateReviewData } from "@/features/review-data"
 
 export const adminUserDtoSchema = z.object({
   id: z.string().uuid(),
@@ -127,9 +126,7 @@ export function useRemoveReview() {
   return useMutation({
     mutationFn: ({ id, reason }: { id: string; reason: string }) => removeReview(id, reason),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: diaryKeys.all })
-      qc.invalidateQueries({ queryKey: movieKeys.all })
-      qc.invalidateQueries({ queryKey: ["activity-feed"] })
+      invalidateReviewData(qc)
       qc.invalidateQueries({ queryKey: adminKeys.all })
     },
   })

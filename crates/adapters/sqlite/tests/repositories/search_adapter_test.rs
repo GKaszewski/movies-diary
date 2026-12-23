@@ -88,7 +88,7 @@ async fn index_and_search_movie_by_title() {
         .await
         .unwrap();
 
-    cmd.index(IndexableDocument::Movie {
+    cmd.index(&IndexableDocument::Movie {
         id: movie_id.clone(),
         movie: Box::new(movie),
         profile: None,
@@ -129,7 +129,7 @@ async fn remove_movie_clears_from_index() {
         .await
         .unwrap();
 
-    cmd.index(IndexableDocument::Movie {
+    cmd.index(&IndexableDocument::Movie {
         id: movie_id.clone(),
         movie: Box::new(movie),
         profile: None,
@@ -175,7 +175,7 @@ async fn search_with_genre_filter() {
         .await
         .unwrap();
 
-    cmd.index(IndexableDocument::Movie {
+    cmd.index(&IndexableDocument::Movie {
         id: movie_id.clone(),
         movie: Box::new(movie),
         profile: None,
@@ -210,4 +210,38 @@ async fn search_with_genre_filter() {
         .await
         .unwrap();
     assert!(results.movies.items.is_empty());
+}
+
+#[tokio::test]
+async fn index_many_replaces_documents_and_remove_many_clears_them() {
+    let pool = pool_with_schema().await;
+    let (cmd, _) = create_search_adapter(pool.clone());
+    let doc = |id: &str, title: &str| {
+        let movie = test_movie(id, title, 2000);
+        IndexableDocument::Movie {
+            id: movie.id().clone(),
+            movie: Box::new(movie),
+            profile: None,
+        }
+    };
+    let a = "00000000-0000-0000-0000-00000000000a";
+    let b = "00000000-0000-0000-0000-00000000000b";
+    let fts_titles = || async {
+        sqlx::query_scalar::<_, String>("SELECT title FROM movies_fts ORDER BY title")
+            .fetch_all(&pool)
+            .await
+            .unwrap()
+    };
+
+    cmd.index_many(&[doc(a, "Alpha"), doc(b, "Beta")])
+        .await
+        .unwrap();
+    // Re-indexing replaces the existing row rather than adding a second one.
+    cmd.index_many(&[doc(a, "Alpha Redux")]).await.unwrap();
+    assert_eq!(fts_titles().await, ["Alpha Redux", "Beta"]);
+
+    cmd.remove_many(EntityType::Movie, &[a.to_string(), b.to_string()])
+        .await
+        .unwrap();
+    assert!(fts_titles().await.is_empty());
 }

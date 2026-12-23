@@ -18,7 +18,7 @@ impl OmdbProvider {
     pub(crate) fn new(api_key: String) -> Self {
         let _ = rustls::crypto::ring::default_provider().install_default();
         Self {
-            client: reqwest::Client::new(),
+            client: crate::http_client(),
             api_key,
             base_url: "http://www.omdbapi.com/".to_string(),
         }

@@ -1,4 +1,3 @@
-pub mod authorize_admin;
 pub mod commands;
 pub mod deps;
 mod diary_page_query;

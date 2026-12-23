@@ -3,7 +3,7 @@ use super::{
     review::{DiaryEntry, Review},
 };
 
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub enum FeedSortBy {
     #[default]
     Date,

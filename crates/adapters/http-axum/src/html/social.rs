@@ -177,40 +177,34 @@ pub async fn get_following_page(
     if user_id.value() != profile_user_uuid {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let mut ctx = build_page_context(&state, Some(user_id.clone()), csrf.0).await;
+    let social = &state.app_ctx.deps.social.query;
+    let (mut ctx, following, pending) = futures::join!(
+        build_page_context(&state, Some(user_id.clone()), csrf.0),
+        application::social::get_following::execute(social, user_id.value()),
+        application::social::get_pending_following::execute(social, user_id.value()),
+    );
     ctx.page_title = "Following — Movies Diary".to_string();
     ctx.canonical_url = format!(
         "{}/users/{}/following-list",
         state.app_ctx.config.base_url, profile_user_uuid
     );
-    let instance = state.app_ctx.instance.clone();
-    match application::social::get_following::execute(
-        &state.app_ctx.deps.social.query,
-        user_id.value(),
-    )
-    .await
-    {
+    let instance = &state.app_ctx.instance;
+    match following {
         Ok(following) => {
             let actors: Vec<RemoteActorData> = following
                 .into_iter()
-                .map(|a| social_actor_to_template(a, &instance))
+                .map(|a| social_actor_to_template(a, instance))
                 .collect();
-            let pending_actors: Vec<RemoteActorData> =
-                match application::social::get_pending_following::execute(
-                    &state.app_ctx.deps.social.query,
-                    user_id.value(),
-                )
-                .await
-                {
-                    Ok(pending) => pending
-                        .into_iter()
-                        .map(|a| social_actor_to_template(a, &instance))
-                        .collect(),
-                    Err(e) => {
-                        tracing::error!("get_pending_following error: {:?}", e);
-                        Vec::new()
-                    }
-                };
+            let pending_actors: Vec<RemoteActorData> = match pending {
+                Ok(pending) => pending
+                    .into_iter()
+                    .map(|a| social_actor_to_template(a, instance))
+                    .collect(),
+                Err(e) => {
+                    tracing::error!("get_pending_following error: {:?}", e);
+                    Vec::new()
+                }
+            };
             render_page(FollowingTemplate {
                 ctx,
                 user_id: profile_user_uuid,
@@ -241,23 +235,23 @@ pub async fn get_followers_page(
     if user_id.value() != profile_user_uuid {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let mut ctx = build_page_context(&state, Some(user_id.clone()), csrf.0).await;
+    let (mut ctx, followers) = futures::join!(
+        build_page_context(&state, Some(user_id.clone()), csrf.0),
+        application::social::get_followers::execute(
+            &state.app_ctx.deps.social.query,
+            user_id.value(),
+        ),
+    );
     ctx.page_title = "Followers — Movies Diary".to_string();
     ctx.canonical_url = format!(
         "{}/users/{}/followers-list",
         state.app_ctx.config.base_url, profile_user_uuid
     );
-    let instance = state.app_ctx.instance.clone();
-    match application::social::get_followers::execute(
-        &state.app_ctx.deps.social.query,
-        user_id.value(),
-    )
-    .await
-    {
+    match followers {
         Ok(followers) => {
             let actors: Vec<RemoteActorData> = followers
                 .into_iter()
-                .map(|a| social_actor_to_template(a, &instance))
+                .map(|a| social_actor_to_template(a, &state.app_ctx.instance))
                 .collect();
             render_page(FollowersTemplate {
                 ctx,

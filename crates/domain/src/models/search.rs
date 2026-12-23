@@ -57,7 +57,7 @@ pub enum IndexableDocument {
     },
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum EntityType {
     Movie,
     Person,

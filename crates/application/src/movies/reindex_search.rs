@@ -44,25 +44,20 @@ async fn reindex_movies(deps: &ReindexSearchDeps) -> Result<u64, DomainError> {
             )
             .await?;
 
-        for summary in &page.items {
-            let movie_id = summary.movie.id().clone();
-            let profile = deps.movie_profile.get_by_movie_id(&movie_id).await?;
-
-            if let Err(e) = deps
-                .search_command
-                .index(IndexableDocument::Movie {
-                    id: movie_id.clone(),
-                    movie: Box::new(summary.movie.clone()),
-                    profile: profile.map(Box::new),
-                })
-                .await
-            {
-                tracing::warn!(movie_id = %movie_id.value(), "reindex movie failed: {e}");
-            }
-            count += 1;
+        let page_len = page.items.len() as u32;
+        let mut docs = Vec::with_capacity(page.items.len());
+        for summary in page.items {
+            let id = summary.movie.id().clone();
+            let profile = deps.movie_profile.get_by_movie_id(&id).await?;
+            docs.push(IndexableDocument::Movie {
+                id,
+                movie: Box::new(summary.movie),
+                profile: profile.map(Box::new),
+            });
         }
+        count += index_page(deps, docs).await;
 
-        if (page.items.len() as u32) < BATCH_SIZE {
+        if page_len < BATCH_SIZE {
             break;
         }
         offset += BATCH_SIZE;
@@ -93,27 +88,39 @@ async fn reindex_persons(deps: &ReindexSearchDeps) -> Result<u64, DomainError> {
     loop {
         let persons = deps.person_query.list_page(BATCH_SIZE, offset).await?;
 
-        for person in &persons {
-            if let Err(e) = deps
-                .search_command
-                .index(IndexableDocument::Person {
-                    id: person.id().clone(),
-                    person: Box::new(person.clone()),
-                })
-                .await
-            {
-                tracing::warn!(person = %person.name(), "reindex person failed: {e}");
-            }
-            count += 1;
-        }
+        let page_len = persons.len() as u32;
+        let docs = persons
+            .into_iter()
+            .map(|person| IndexableDocument::Person {
+                id: person.id().clone(),
+                person: Box::new(person),
+            })
+            .collect();
+        count += index_page(deps, docs).await;
 
-        if (persons.len() as u32) < BATCH_SIZE {
+        if page_len < BATCH_SIZE {
             break;
         }
         offset += BATCH_SIZE;
         tokio::task::yield_now().await;
     }
     Ok(count)
+}
+
+/// Indexes a page in one batch. If the batch fails, retries one document at a
+/// time so a single bad document is logged and skipped rather than losing the
+/// whole page. Returns how many documents were processed.
+async fn index_page(deps: &ReindexSearchDeps, docs: Vec<IndexableDocument>) -> u64 {
+    let n = docs.len() as u64;
+    if let Err(e) = deps.search_command.index_many(&docs).await {
+        tracing::warn!("reindex batch failed, retrying documents one by one: {e}");
+        for doc in &docs {
+            if let Err(e) = deps.search_command.index(doc).await {
+                tracing::warn!("reindex document failed: {e}");
+            }
+        }
+    }
+    n
 }
 
 pub struct SearchReindexHandler {

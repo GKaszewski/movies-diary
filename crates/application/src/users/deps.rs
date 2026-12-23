@@ -68,10 +68,6 @@ pub struct UpdateSettingsDeps {
     pub user_settings: Arc<dyn UserSettingsRepository>,
 }
 
-pub struct AuthorizeAdminDeps {
-    pub user: Arc<dyn UserRepository>,
-}
-
 pub struct GetFederatedProfileDeps {
     pub federated_profile: Option<Arc<dyn FederatedProfileQuery>>,
 }

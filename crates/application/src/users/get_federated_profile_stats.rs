@@ -14,8 +14,8 @@
 
 use crate::users::{
     deps::GetFederatedProfileStatsDeps,
-    diary_page_query::{feed_sort_to_direction, paged_user_filter},
-    queries::{GetUserProfileQuery, ProfileView},
+    diary_page_query::{ProfileBody, load_profile_body},
+    queries::GetUserProfileQuery,
 };
 use domain::{
     errors::DomainError,
@@ -37,49 +37,27 @@ pub async fn execute(
     query: GetUserProfileQuery,
 ) -> Result<FederatedProfileStats, DomainError> {
     let user_id = UserId::from_uuid(query.user_id);
-    let stats = deps.stats.get_user_stats(&user_id).await?;
-
-    let following_count = deps
-        .social_query
-        .count_following(&user_id)
-        .await
-        .unwrap_or(0);
-    let followers_count = deps
-        .social_query
-        .count_followers(&user_id)
-        .await
-        .unwrap_or(0);
-
-    let base = |entries, history, trends| FederatedProfileStats {
+    let ProfileBody {
         stats,
         entries,
         history,
         trends,
         following_count,
         followers_count,
-    };
-
-    match query.view {
-        ProfileView::History => {
-            let all_entries = deps.diary.get_user_history(&user_id).await?;
-            Ok(base(None, Some(all_entries), None))
-        }
-        ProfileView::Trends => {
-            let trends = deps.stats.get_user_trends(&user_id).await?;
-            Ok(base(None, None, Some(trends)))
-        }
-        ProfileView::Ratings | ProfileView::Recent => {
-            let sort_direction = feed_sort_to_direction(query.sort_by);
-            let filter = paged_user_filter(
-                user_id,
-                sort_direction,
-                query.limit,
-                query.offset,
-                query.search.clone(),
-                query.include_remote,
-            )?;
-            let entries = deps.diary.query_diary(&filter).await?;
-            Ok(base(Some(entries), None, None))
-        }
-    }
+    } = load_profile_body(
+        deps.stats.as_ref(),
+        deps.diary.as_ref(),
+        deps.social_query.as_ref(),
+        &user_id,
+        &query,
+    )
+    .await?;
+    Ok(FederatedProfileStats {
+        stats,
+        entries,
+        history,
+        trends,
+        following_count,
+        followers_count,
+    })
 }

@@ -2,7 +2,7 @@ use chrono::NaiveDateTime;
 
 use crate::{
     errors::DomainError,
-    models::{User, UserRole},
+    models::User,
     value_objects::{
         ModerationActionId, ModerationReason, MovieTitle, RemoteDomain, UserId, Username,
     },
@@ -65,7 +65,7 @@ impl ModerationAction {
         kind: ModerationActionKind,
         reason: Option<ModerationReason>,
     ) -> Result<Self, DomainError> {
-        if !matches!(admin.role(), UserRole::Admin) {
+        if !admin.is_admin() {
             return Err(DomainError::Forbidden("admin only".into()));
         }
         Ok(Self {

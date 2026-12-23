@@ -91,7 +91,10 @@ export function useLogout() {
       if (rt) {
         try {
           await apiLogout(rt)
-        } catch {}
+        } catch {
+          // Best effort: the local session is cleared below regardless, and the
+          // refresh token simply expires server-side if revocation failed.
+        }
       }
       logout()
       qc.clear()

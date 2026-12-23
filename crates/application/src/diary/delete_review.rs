@@ -2,7 +2,7 @@ use crate::diary::{commands::DeleteReviewCommand, deps::DeleteReviewDeps};
 use domain::{
     errors::DomainError,
     events::DomainEvent,
-    models::{ModerationAction, ModerationActionKind, Movie, Review, UserRole},
+    models::{ModerationAction, ModerationActionKind, Movie, Review},
     value_objects::{ModerationReason, ReviewId, UserId},
 };
 
@@ -41,7 +41,7 @@ async fn authorize_removal(
     reason: Option<String>,
 ) -> Result<ModerationAction, DomainError> {
     let requester = deps.user.find_by_id(requesting_user_id).await?;
-    let Some(admin) = requester.filter(|u| matches!(u.role(), UserRole::Admin)) else {
+    let Some(admin) = requester.filter(|u| u.is_admin()) else {
         return Err(DomainError::Forbidden("not your review".into()));
     };
     if review.is_remote() {

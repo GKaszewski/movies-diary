@@ -176,8 +176,8 @@ pub fn test_app_state_with_repos(
 }
 
 /// Test state with `user` overridden BEFORE `build_deps` runs, so the stub is
-/// visible from both `app_ctx.repos.user` and `deps.users.authorize_admin.user`
-/// — the field the `AdminApiUser`/`AdminUser` extractors now read through.
+/// visible through `deps.auth.authenticate.user`, which every auth extractor
+/// (including `AdminApiUser`/`AdminUser`) reads through.
 pub fn test_app_state_with_user(
     user: Arc<dyn UserRepository>,
     auth_service: Arc<dyn AuthService>,

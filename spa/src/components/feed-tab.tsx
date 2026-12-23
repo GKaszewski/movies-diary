@@ -13,7 +13,7 @@ import { useAuth } from "@/components/auth-provider"
 import { useQueryClient } from "@tanstack/react-query"
 import { ReviewSheet } from "@/components/review-sheet"
 import { ReviewDetailSheet } from "@/components/review-detail-sheet"
-import { useInfiniteActivityFeed, useDeleteReview } from "@/features/diary"
+import { diaryKeys, useInfiniteActivityFeed, useDeleteReview } from "@/features/diary"
 import type { FeedEntryDto } from "@/features/diary"
 
 export function FeedSkeleton() {
@@ -62,7 +62,7 @@ export function FeedTab() {
           className="size-8"
           onClick={async () => {
             setRefreshing(true)
-            await qc.refetchQueries({ queryKey: ["activity-feed"] })
+            await qc.refetchQueries({ queryKey: diaryKeys.feedAll })
             setRefreshing(false)
           }}
         >

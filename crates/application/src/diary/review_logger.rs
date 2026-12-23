@@ -46,18 +46,16 @@ impl ReviewLogger for DefaultReviewLogger {
         let user_id = UserId::from_uuid(cmd.user_id);
         let comment = cmd.comment.clone().map(Comment::new).transpose()?;
 
-        let (movie, is_new_movie) = resolve_and_persist_movie(
+        // New movies are persisted inside the resolver. An existing movie is the
+        // row just read back, so writing it again would change nothing — and
+        // could clobber a concurrent update (e.g. a poster sync) with a stale copy.
+        let (movie, _is_new_movie) = resolve_and_persist_movie(
             &cmd.input,
             self.movie_command.as_ref(),
             self.movie_query.as_ref(),
             self.metadata_client.as_ref(),
         )
         .await?;
-
-        // Always upsert: even existing movies may have updated metadata
-        if !is_new_movie {
-            self.movie_command.upsert_movie(&movie, &[]).await?;
-        }
 
         let review = Review::new(
             movie.id().clone(),

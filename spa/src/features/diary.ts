@@ -9,6 +9,7 @@ import type { DiaryEntryDto, Paginated } from "@/lib/api/common"
 import { diaryEntryDtoSchema, movieDtoSchema, paginatedSchema, reviewDtoSchema } from "@/lib/api/common"
 import { del, get, patch, post } from "@/lib/api/client"
 import { watchlistKeys } from "@/features/watchlist"
+import { invalidateReviewData } from "@/features/review-data"
 
 const PAGE_SIZE = 20
 
@@ -154,8 +155,8 @@ export const diaryKeys = {
   summary: (params: DiaryFilterParams) => [...diaryKeys.all, "summary", params] as const,
   list: (params?: Partial<DiaryQueryParams>) => [...diaryKeys.all, "list", params] as const,
   infinite: (params?: Partial<DiaryQueryParams>) => [...diaryKeys.all, "infinite", params] as const,
-  feed: (params?: ActivityFeedQueryParams) =>
-    ["activity-feed", params] as const,
+  feedAll: ["activity-feed"] as const,
+  feed: (params?: ActivityFeedQueryParams) => [...diaryKeys.feedAll, params] as const,
 }
 
 export function useDiary(params?: DiaryQueryParams) {
@@ -213,8 +214,7 @@ export function useLogReview() {
   return useMutation({
     mutationFn: (data: LogReviewRequest) => logReview(data),
     onSuccess: (logged) => {
-      qc.invalidateQueries({ queryKey: diaryKeys.all })
-      qc.invalidateQueries({ queryKey: ["activity-feed"] })
+      invalidateReviewData(qc)
       if (logged.watchlist_fulfilled) qc.invalidateQueries({ queryKey: watchlistKeys.all })
     },
   })
@@ -226,8 +226,7 @@ export function useEditReview() {
     mutationFn: ({ id, data }: { id: string; data: EditReviewRequest }) =>
       editReview(id, data),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: diaryKeys.all })
-      qc.invalidateQueries({ queryKey: ["activity-feed"] })
+      invalidateReviewData(qc)
     },
   })
 }
@@ -237,8 +236,7 @@ export function useDeleteReview() {
   return useMutation({
     mutationFn: (id: string) => deleteReview(id),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: diaryKeys.all })
-      qc.invalidateQueries({ queryKey: ["activity-feed"] })
+      invalidateReviewData(qc)
     },
   })
 }

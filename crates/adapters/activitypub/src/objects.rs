@@ -3,7 +3,12 @@ use k_ap::AS_PUBLIC;
 use serde::{Deserialize, Serialize};
 use url::Url;
 
-use domain::models::Review;
+use domain::{
+    models::{Movie, Review},
+    value_objects::InstanceIdentity,
+};
+
+use crate::urls::{actor_url, review_url};
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 pub(crate) enum ActivityStreamsType {
@@ -84,6 +89,27 @@ pub struct ReviewApInput {
     pub external_metadata_id: Option<String>,
     pub poster_url: Option<String>,
     pub base_url: String,
+}
+
+impl ReviewApInput {
+    /// Addressing and movie fields for one of this instance's reviews. A movie
+    /// that couldn't be loaded renders as "Unknown" (year 0).
+    pub fn for_local(instance: &InstanceIdentity, review: &Review, movie: Option<&Movie>) -> Self {
+        Self {
+            ap_id: review_url(instance, review.id()),
+            actor_url: actor_url(instance, review.user_id().value()),
+            movie_title: movie
+                .map_or_else(|| "Unknown".to_string(), |m| m.title().value().to_string()),
+            release_year: movie.map_or(0, |m| m.release_year().value()),
+            external_metadata_id: movie
+                .and_then(|m| m.external_metadata_id())
+                .map(|id| id.value().to_string()),
+            poster_url: movie
+                .and_then(|m| m.poster_path())
+                .map(|p| instance.image_url_for(p.value())),
+            base_url: instance.base_url().to_string(),
+        }
+    }
 }
 
 pub fn review_to_ap_object(review: &Review, input: ReviewApInput) -> ReviewObject {

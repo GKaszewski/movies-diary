@@ -20,20 +20,38 @@ pub async fn get_movie_detail_html(
     Query(params): Query<api_types::PaginationQueryParams>,
     Extension(csrf): Extension<CsrfToken>,
 ) -> impl IntoResponse {
-    let ctx = build_page_context(&state, user_id.clone(), csrf.0).await;
     let limit = params.limit.unwrap_or(20);
     let offset = params.offset.unwrap_or(0);
 
-    match get_movie_social_page::execute(
-        &state.app_ctx.deps.diary.get_movie_social_page,
-        GetMovieSocialPageQuery {
-            movie_id,
-            limit,
-            offset,
-        },
-    )
-    .await
-    {
+    // Page chrome, the movie page and the watchlist flag are independent.
+    let on_watchlist = async {
+        match &user_id {
+            Some(uid) => is_on_watchlist::execute(
+                &state.app_ctx.deps.watchlist.is_on_watchlist,
+                IsOnWatchlistQuery {
+                    user_id: uid.value(),
+                    movie_id,
+                },
+            )
+            .await
+            .unwrap_or(false),
+            None => false,
+        }
+    };
+    let (ctx, page, on_watchlist) = futures::join!(
+        build_page_context(&state, user_id.clone(), csrf.0),
+        get_movie_social_page::execute(
+            &state.app_ctx.deps.diary.get_movie_social_page,
+            GetMovieSocialPageQuery {
+                movie_id,
+                limit,
+                offset,
+            },
+        ),
+        on_watchlist,
+    );
+
+    match page {
         Err(e) => crate::errors::domain_error_response(e),
         Ok(result) => {
             let histogram_max = result
@@ -43,20 +61,11 @@ pub async fn get_movie_detail_html(
                 .copied()
                 .max()
                 .unwrap_or(1);
-            let has_more =
-                result.reviews.offset + result.reviews.limit < result.reviews.total_count as u32;
-            let on_watchlist = match &user_id {
-                Some(uid) => is_on_watchlist::execute(
-                    &state.app_ctx.deps.watchlist.is_on_watchlist,
-                    IsOnWatchlistQuery {
-                        user_id: uid.value(),
-                        movie_id,
-                    },
-                )
-                .await
-                .unwrap_or(false),
-                None => false,
-            };
+            // Widen before adding: offset comes from the query string, so a huge
+            // value would overflow u32.
+            let has_more = (result.reviews.offset as u64)
+                .saturating_add(result.reviews.limit as u64)
+                < result.reviews.total_count;
             let current_offset = result.reviews.offset;
             let reviews_limit = result.reviews.limit;
             render_page(MovieDetailTemplate {

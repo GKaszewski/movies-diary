@@ -1,17 +1,49 @@
 mod json;
 pub use json::{Body, MalformedRequest, Params, PathId, Upload};
 
+use application::auth::authenticate;
 use axum::{
     extract::{FromRef, FromRequestParts},
     http::{StatusCode, header, header::AUTHORIZATION, request::Parts},
     response::{IntoResponse, Redirect},
 };
-use domain::{errors::DomainError, value_objects::UserId};
+use domain::{errors::DomainError, models::User, value_objects::UserId};
 
 use crate::{errors::ApiError, state::AppState};
 
-async fn authenticate(state: &AppState, token: &str) -> Result<UserId, DomainError> {
-    application::auth::authenticate::execute(&state.app_ctx.deps.auth.authenticate, token).await
+/// The bearer token's live account; the one lookup every API auth extractor shares.
+async fn bearer_user(parts: &Parts, state: &AppState) -> Result<User, ApiError> {
+    let token = parts
+        .headers
+        .get(AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .ok_or_else(|| {
+            ApiError(DomainError::Unauthorized(
+                "Missing or invalid auth token".into(),
+            ))
+        })?;
+    Ok(authenticate::execute(&state.app_ctx.deps.auth.authenticate, token).await?)
+}
+
+/// The session cookie's live account; the one lookup every HTML auth extractor
+/// shares. No cookie or a rejected one redirects to login.
+async fn cookie_user(
+    parts: &Parts,
+    state: &AppState,
+) -> Result<User, Box<axum::response::Response>> {
+    let token = extract_token_from_cookie(parts)
+        .ok_or_else(|| Box::new(Redirect::to("/login").into_response()))?;
+    authenticate::execute(&state.app_ctx.deps.auth.authenticate, &token)
+        .await
+        .map_err(|e| {
+            Box::new(match e {
+                DomainError::InfrastructureError(_) => {
+                    StatusCode::INTERNAL_SERVER_ERROR.into_response()
+                }
+                _ => Redirect::to("/login").into_response(),
+            })
+        })
 }
 
 pub struct AuthenticatedUser(pub UserId);
@@ -24,19 +56,8 @@ where
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        let app_state = AppState::from_ref(state);
-        let token = parts
-            .headers
-            .get(AUTHORIZATION)
-            .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.strip_prefix("Bearer "))
-            .ok_or_else(|| {
-                ApiError(DomainError::Unauthorized(
-                    "Missing or invalid auth token".into(),
-                ))
-            })?;
-        let user_id = authenticate(&app_state, token).await?;
-        Ok(AuthenticatedUser(user_id))
+        let user = bearer_user(parts, &AppState::from_ref(state)).await?;
+        Ok(AuthenticatedUser(user.id().clone()))
     }
 }
 
@@ -67,15 +88,16 @@ where
         let Some(token) = extract_token_from_cookie(parts) else {
             return Ok(OptionalCookieUser(None));
         };
-        let user_id = match authenticate(&app_state, &token).await {
-            Ok(id) => Some(id),
-            Err(e) => {
-                if e.is_transient() {
-                    tracing::warn!("authenticate failed, treating as anonymous: {e:?}");
+        let user_id =
+            match authenticate::execute(&app_state.app_ctx.deps.auth.authenticate, &token).await {
+                Ok(user) => Some(user.id().clone()),
+                Err(e) => {
+                    if e.is_transient() {
+                        tracing::warn!("authenticate failed, treating as anonymous: {e:?}");
+                    }
+                    None
                 }
-                None
-            }
-        };
+            };
         Ok(OptionalCookieUser(user_id))
     }
 }
@@ -88,18 +110,10 @@ where
     type Rejection = axum::response::Response;
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        let app_state = AppState::from_ref(state);
-        let token = extract_token_from_cookie(parts)
-            .ok_or_else(|| Redirect::to("/login").into_response())?;
-        let user_id = authenticate(&app_state, &token)
+        let user = cookie_user(parts, &AppState::from_ref(state))
             .await
-            .map_err(|e| match e {
-                DomainError::InfrastructureError(_) => {
-                    StatusCode::INTERNAL_SERVER_ERROR.into_response()
-                }
-                _ => Redirect::to("/login").into_response(),
-            })?;
-        Ok(RequiredCookieUser(user_id))
+            .map_err(|r| *r)?;
+        Ok(RequiredCookieUser(user.id().clone()))
     }
 }
 
@@ -113,18 +127,9 @@ where
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        let AuthenticatedUser(user_id) =
-            AuthenticatedUser::from_request_parts(parts, state).await?;
-        let app_state = AppState::from_ref(state);
-        let is_admin = application::users::authorize_admin::execute(
-            &app_state.app_ctx.deps.users.authorize_admin,
-            user_id.value(),
-        )
-        .await
-        .map_err(ApiError)?
-        .ok_or_else(|| ApiError(DomainError::NotFound("user not found".into())))?;
-        if is_admin {
-            Ok(AdminApiUser(user_id))
+        let user = bearer_user(parts, &AppState::from_ref(state)).await?;
+        if user.is_admin() {
+            Ok(AdminApiUser(user.id().clone()))
         } else {
             Err(ApiError(DomainError::Forbidden("admin only".into())))
         }
@@ -141,18 +146,11 @@ where
     type Rejection = axum::response::Response;
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        let app_state = AppState::from_ref(state);
-        let RequiredCookieUser(user_id) =
-            RequiredCookieUser::from_request_parts(parts, state).await?;
-        let is_admin = application::users::authorize_admin::execute(
-            &app_state.app_ctx.deps.users.authorize_admin,
-            user_id.value(),
-        )
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())?
-        .ok_or_else(|| StatusCode::UNAUTHORIZED.into_response())?;
-        if is_admin {
-            Ok(AdminUser(user_id))
+        let user = cookie_user(parts, &AppState::from_ref(state))
+            .await
+            .map_err(|r| *r)?;
+        if user.is_admin() {
+            Ok(AdminUser(user.id().clone()))
         } else {
             Err(StatusCode::FORBIDDEN.into_response())
         }

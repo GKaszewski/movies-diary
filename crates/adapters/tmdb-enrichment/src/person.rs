@@ -27,8 +27,7 @@ impl PersonEnrichmentClient for TmdbEnrichmentClient {
             imdb_id: Option<String>,
         }
 
-        let url = self.base(&format!("/person/{tmdb_id}"));
-        let d: PersonDetails = self.get(&url, &[]).await?;
+        let d: PersonDetails = self.http.get(&format!("/person/{tmdb_id}"), &[]).await?;
 
         Ok(PersonEnrichmentData {
             biography: d.biography.filter(|s| !s.is_empty()),

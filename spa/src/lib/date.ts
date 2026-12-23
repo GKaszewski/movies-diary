@@ -1,4 +1,12 @@
-import { formatDistanceToNow, parseISO, format } from "date-fns"
+import {
+  endOfMonth,
+  endOfWeek,
+  format,
+  formatDistanceToNow,
+  parseISO,
+  startOfMonth,
+  startOfWeek,
+} from "date-fns"
 
 export function timeAgo(dateStr: string): string {
   try {
@@ -6,6 +14,19 @@ export function timeAgo(dateStr: string): string {
     return formatDistanceToNow(date, { addSuffix: true })
   } catch {
     return dateStr.slice(0, 10)
+  }
+}
+
+/** A local calendar day as `YYYY-MM-DD`, the form the API's Period bounds take. */
+export function isoDay(date: Date): string {
+  return format(date, "yyyy-MM-dd")
+}
+
+/** The visible grid for `month`: whole weeks (Monday first) covering it. */
+export function calendarGridRange(month: Date): { start: Date; end: Date } {
+  return {
+    start: startOfWeek(startOfMonth(month), { weekStartsOn: 1 }),
+    end: endOfWeek(endOfMonth(month), { weekStartsOn: 1 }),
   }
 }
 

@@ -18,28 +18,32 @@ pub async fn execute(deps: &EnrichMovieDeps, cmd: EnrichMovieCommand) -> Result<
         return Ok(());
     };
 
-    deps.search_command
-        .index(IndexableDocument::Movie {
-            id: cmd.movie_id.clone(),
-            movie: Box::new(movie),
-            profile: Some(Box::new(cmd.profile.clone())),
-        })
-        .await?;
+    let persons_indexed = persons.len();
+    let docs = std::iter::once(IndexableDocument::Movie {
+        id: cmd.movie_id.clone(),
+        movie: Box::new(movie),
+        profile: Some(Box::new(cmd.profile)),
+    })
+    .chain(persons.into_iter().map(|person| IndexableDocument::Person {
+        id: person.id().clone(),
+        person: Box::new(person),
+    }))
+    .collect::<Vec<_>>();
+    deps.search_command.index_many(&docs).await?;
 
-    for person in &persons {
-        deps.search_command
-            .index(IndexableDocument::Person {
-                id: person.id().clone(),
-                person: Box::new(person.clone()),
-            })
-            .await?;
+    // The stored profile marks enrichment as done, so it is written only once
+    // the movie and its people are searchable.
+    if let Some(IndexableDocument::Movie {
+        profile: Some(profile),
+        ..
+    }) = docs.first()
+    {
+        deps.movie_profile.upsert(profile).await?;
     }
-
-    deps.movie_profile.upsert(&cmd.profile).await?;
 
     tracing::info!(
         movie_id = %cmd.movie_id.value(),
-        persons = persons.len(),
+        persons = persons_indexed,
         "enrich_movie: search index updated and profile stored"
     );
     Ok(())

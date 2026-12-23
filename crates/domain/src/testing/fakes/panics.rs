@@ -258,7 +258,7 @@ pub struct PanicSearchCommand;
 
 #[async_trait]
 impl SearchCommand for PanicSearchCommand {
-    async fn index(&self, _: IndexableDocument) -> Result<(), DomainError> {
+    async fn index(&self, _: &IndexableDocument) -> Result<(), DomainError> {
         panic!("PanicSearchCommand called")
     }
     async fn remove(&self, _: EntityType, _: &str) -> Result<(), DomainError> {

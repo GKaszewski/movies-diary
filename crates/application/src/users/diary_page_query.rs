@@ -1,13 +1,76 @@
 //! Shared, pure helpers for turning a `GetUserProfileQuery`'s sort/paging/search
 //! fields into a `DiaryPageQuery`. Used by both halves of the former `get_profile`
 //! split (`get_local_profile`, `get_federated_profile_stats`) so the query-shaping
-//! logic has exactly one definition.
+//! logic has exactly one definition — and so does `load_profile_body`, the stats,
+//! follow counts and selected view both of them show.
 
 use domain::{
     errors::DomainError,
-    models::{DiaryPageQuery, FeedSortBy, ReviewSortBy, collections::PageParams},
+    models::{
+        DiaryEntry, DiaryPageQuery, FeedSortBy, ReviewSortBy, UserStats, UserTrends,
+        collections::{PageParams, Paginated},
+    },
+    ports::{DiaryQuery, FollowGraphQuery, StatsRepository},
     value_objects::UserId,
 };
+
+use crate::users::queries::{GetUserProfileQuery, ProfileView};
+
+/// What every profile shows regardless of whose it is: stats, follow counts and
+/// the one view (`entries`, `history` or `trends`) the query selected.
+pub(super) struct ProfileBody {
+    pub stats: UserStats,
+    pub entries: Option<Paginated<DiaryEntry>>,
+    pub history: Option<Vec<DiaryEntry>>,
+    pub trends: Option<UserTrends>,
+    pub following_count: usize,
+    pub followers_count: usize,
+}
+
+/// Loads a `ProfileBody`, running its independent queries concurrently.
+/// Follow counts degrade to 0 rather than failing the page.
+pub(super) async fn load_profile_body(
+    stats: &dyn StatsRepository,
+    diary: &dyn DiaryQuery,
+    social: &dyn FollowGraphQuery,
+    user_id: &UserId,
+    query: &GetUserProfileQuery,
+) -> Result<ProfileBody, DomainError> {
+    let view = async {
+        match query.view {
+            ProfileView::History => Ok((None, Some(diary.get_user_history(user_id).await?), None)),
+            ProfileView::Trends => Ok((None, None, Some(stats.get_user_trends(user_id).await?))),
+            ProfileView::Ratings | ProfileView::Recent => {
+                let filter = paged_user_filter(
+                    user_id.clone(),
+                    feed_sort_to_direction(query.sort_by),
+                    query.limit,
+                    query.offset,
+                    query.search.clone(),
+                    query.include_remote,
+                )?;
+                Ok((Some(diary.query_diary(&filter).await?), None, None))
+            }
+        }
+    };
+    let counts = async {
+        let (following, followers) = tokio::join!(
+            social.count_following(user_id),
+            social.count_followers(user_id)
+        );
+        Ok::<_, DomainError>((following.unwrap_or(0), followers.unwrap_or(0)))
+    };
+    let (stats, (entries, history, trends), (following_count, followers_count)) =
+        tokio::try_join!(stats.get_user_stats(user_id), view, counts)?;
+    Ok(ProfileBody {
+        stats,
+        entries,
+        history,
+        trends,
+        following_count,
+        followers_count,
+    })
+}
 
 pub(super) fn feed_sort_to_direction(sort_by: FeedSortBy) -> ReviewSortBy {
     match sort_by {

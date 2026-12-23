@@ -356,7 +356,7 @@ pub struct FakeSearchCommand;
 
 #[async_trait]
 impl SearchCommand for FakeSearchCommand {
-    async fn index(&self, _: crate::models::IndexableDocument) -> Result<(), DomainError> {
+    async fn index(&self, _: &crate::models::IndexableDocument) -> Result<(), DomainError> {
         Ok(())
     }
 

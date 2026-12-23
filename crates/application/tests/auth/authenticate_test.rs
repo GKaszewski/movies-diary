@@ -43,7 +43,7 @@ async fn a_live_users_token_authenticates() {
         .await
         .unwrap();
 
-    assert_eq!(authenticated, id);
+    assert_eq!(authenticated.id(), &id);
 }
 
 #[tokio::test]

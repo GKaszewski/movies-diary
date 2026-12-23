@@ -44,7 +44,7 @@ impl EventHandler for MovieDiscoveryIndexer {
 
         if let Err(e) = self
             .search_command
-            .index(IndexableDocument::Movie {
+            .index(&IndexableDocument::Movie {
                 id: movie_id.clone(),
                 movie: Box::new(movie),
                 profile: None,

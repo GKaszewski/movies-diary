@@ -71,7 +71,7 @@ pub async fn execute(deps: &SyncPosterDeps, cmd: SyncPosterCommand) -> Result<()
         .flatten();
     if let Err(e) = deps
         .search_command
-        .index(IndexableDocument::Movie {
+        .index(&IndexableDocument::Movie {
             id: movie_id.clone(),
             movie: Box::new(movie),
             profile: profile.map(Box::new),
