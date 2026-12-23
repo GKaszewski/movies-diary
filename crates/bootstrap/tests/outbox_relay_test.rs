@@ -92,9 +92,20 @@ fn start(
     tokio::sync::watch::Sender<bool>,
     tokio::task::JoinHandle<()>,
 ) {
+    start_with_backoff(queue, sink, |_| Duration::from_millis(10))
+}
+
+fn start_with_backoff(
+    queue: SqliteEventQueue,
+    sink: Arc<FakeSink>,
+    backoff: fn(u32) -> Duration,
+) -> (
+    tokio::sync::watch::Sender<bool>,
+    tokio::task::JoinHandle<()>,
+) {
     let (stop, rx) = tokio::sync::watch::channel(false);
-    let relay = bootstrap::outbox_relay::OutboxRelay::new(Arc::new(queue), sink)
-        .with_backoff(|_| Duration::from_millis(10));
+    let relay =
+        bootstrap::outbox_relay::OutboxRelay::new(Arc::new(queue), sink).with_backoff(backoff);
     (stop, tokio::spawn(relay.run(rx)))
 }
 
@@ -158,7 +169,10 @@ async fn a_failed_publish_defers_the_row_without_counting_an_attempt() {
         ..Default::default()
     });
 
-    let (stop, relay) = start(queue, sink.clone());
+    // A long backoff keeps the deferred row unclaimable while it is inspected;
+    // with a short one the relay could re-claim it (status "processing") after
+    // `last_error` already reads "deferred".
+    let (stop, relay) = start_with_backoff(queue, sink.clone(), |_| Duration::from_secs(60));
     for _ in 0..200 {
         let last_error: Option<String> = sqlx::query_scalar("SELECT last_error FROM event_queue")
             .fetch_one(&pool)
