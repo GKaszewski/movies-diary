@@ -2749,9 +2749,9 @@ dependencies = [
 
 [[package]]
 name = "k-ap"
-version = "0.5.1"
+version = "0.5.2"
 source = "sparse+https://git.gabrielkaszewski.dev/api/packages/GKaszewski/cargo/"
-checksum = "261f5d721fb582f029d892cbcf28de9fc3a39547149bc4b52e734b46842a6d4d"
+checksum = "7cd1c2e9b2f9e69fb82b53094fe60d35960ac23ee9e127c060d0d2f8759aaa09"
 dependencies = [
  "activitypub_federation",
  "anyhow",
@@ -6438,7 +6438,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.48.0",
 ]
 
 [[package]]
